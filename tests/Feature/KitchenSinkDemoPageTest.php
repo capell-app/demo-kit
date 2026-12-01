@@ -47,7 +47,6 @@ beforeEach(function (): void {
     // Foundation's asset runtime requires Navigation, including the Page asset renderer.
     CapellCore::forcePackageInstalled(NavigationServiceProvider::$packageName);
     app()->register(NavigationServiceProvider::class);
-    $this->loadMigrationsFrom(dirname(__DIR__, 3) . '/navigation/database/migrations');
     resolve(InstalledRuntimeLifecycle::class)->refresh(FoundationThemeServiceProvider::$packageName);
 
     config()->set('capell-demo-kit.kitchen_sink.target_widget_count', 12);
