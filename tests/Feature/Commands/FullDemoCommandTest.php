@@ -33,6 +33,8 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
 
+pest()->group('release');
+
 beforeEach(function (): void {
     resolve(Kernel::class)->registerCommand(
         new class extends Command

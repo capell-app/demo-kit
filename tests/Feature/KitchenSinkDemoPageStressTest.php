@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 use function Pest\Laravel\get;
 
+pest()->group('release');
+
 /**
  * Stress the public render of the canonical Kitchen Sink demo page — the Demo Kit reference
  * fixture that exercises every widget family (structured text, rich text, data display,
