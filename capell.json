@@ -43,6 +43,7 @@
     "contributes": [
         {
             "type": "admin-page",
+            "label": "Demo Kit",
             "class": "Capell\\DemoKit\\Manifest\\DemoKitAdminPageContribution",
             "pageClass": "Capell\\DemoKit\\Filament\\Pages\\DemoKitPage",
             "labelKey": "capell-demo-kit::page.title"
@@ -118,6 +119,9 @@
             "checkClass": "Capell\\DemoKit\\Health\\DemoKitHealthCheck"
         }
     ],
+    "uninstall": {
+        "dataBehaviour": "keeps"
+    },
     "database": {
         "migrations": true,
         "settings": false,

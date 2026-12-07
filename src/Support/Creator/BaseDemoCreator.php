@@ -18,6 +18,7 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\TableName;
 use Capell\DemoKit\Bridges\Navigation\DemoNavigationBridge;
 use Capell\DemoKit\Providers\DemoKitServiceProvider;
+use Capell\DemoKit\Support\DemoMediaMetadata;
 use Capell\LayoutBuilder\Actions\CreateHeroWidgetAction;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetComponentEnum;
@@ -96,6 +97,18 @@ abstract class BaseDemoCreator
         return resolve(DemoResourceResolver::class)->resolve($folder);
     }
 
+    /**
+     * A random demo image that is not already in the media library and not reserved by a fixture,
+     * so the seeded Demo stores each file once.
+     */
+    public function pickUnusedDemoImage(string $path, string $extension = 'jpg'): string
+    {
+        $this->getRandomDemoImage($path, $extension);
+
+        return DemoMediaMetadata::pickUnused(self::$demoImageFilenames[$path . '|' . strtolower($extension)], $extension)
+            ?? $this->getRandomDemoImage($path, $extension);
+    }
+
     public function getRandomDemoImage(string $path, string $extension = 'jpg'): string
     {
         $ext = strtolower($extension);
@@ -169,7 +182,7 @@ abstract class BaseDemoCreator
         if (in_array($filename, ['', '0', [], null], true) || ! File::exists($demo_file)) {
             $demo_path = static::getDemoResourcePath('img');
             $ext = 'jpg';
-            $filename = $this->getRandomDemoImage($demo_path, $ext);
+            $filename = $this->pickUnusedDemoImage($demo_path, $ext);
             $demo_file = sprintf('%s/%s.%s', $demo_path, $filename, $ext);
         }
 
@@ -182,10 +195,14 @@ abstract class BaseDemoCreator
         gc_collect_cycles();
 
         try {
-            $model->addMedia($demo_file)
+            $media = $model->addMedia($demo_file)
                 ->preservingOriginal()
                 ->withCustomProperties($customProps)
                 ->toMediaCollection($this->mediaCollectionName($collection));
+
+            if ($media instanceof Media) {
+                DemoMediaMetadata::apply($media);
+            }
 
             gc_collect_cycles();
         } catch (ModelNotFoundException $exception) {

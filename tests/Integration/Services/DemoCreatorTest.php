@@ -8,15 +8,19 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\DemoKit\Actions\CreateFoundationShowcaseMediaAction;
 use Capell\DemoKit\Support\Creator\DemoCreator;
 use Capell\DemoKit\Support\Creator\DemoResourceResolver;
+use Capell\DemoKit\Support\DemoMediaMetadata;
 use Capell\FormBuilder\Models\Form;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeEnum;
 use Capell\LayoutBuilder\Models\Widget;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -580,6 +584,94 @@ it('does not create duplicate media when a previously-loaded target collection a
         ->and($currentMedia->file_name)->toBe($initialMedia->file_name);
 });
 
+it('seeds each random demo image once and never the image a fixture reserves', function (): void {
+    $names = ['fish', 'cats', 'dogs', 'owls', 'eagles', 'sharks', 'mammals', 'falcon', 'tench', 'snakes', 'poodle', 'iguana'];
+    useNamedDemoImages([...$names, CreateFoundationShowcaseMediaAction::Image]);
+    Queue::fake();
+    Storage::fake('public');
+    config()->set('media-library.disk_name', 'public');
+    config()->set('media-library.conversions_disk', 'public');
+
+    $demoCreator = new DemoCreator;
+    $language = Language::factory()->default()->create();
+    $site = Site::factory()->language($language)->default()->withTranslations($language)->create();
+
+    $fileNames = [];
+
+    foreach (range(1, count($names)) as $index) {
+        $page = $demoCreator->createPage(['name' => ['en' => 'Random ' . $index], 'title' => ['en' => 'Random ' . $index]], $site, $site->languages, null, null, null, false);
+        assert($page instanceof Page);
+        $demoCreator->createMedia($page, 'no-such-demo-image-' . $index);
+        $fileNames[] = $page->refresh()->getFirstMedia(MediaCollectionEnum::Image->value)?->file_name;
+    }
+
+    expect($fileNames)->each->not->toBeNull()
+        ->and(array_unique($fileNames))->toHaveCount(count($names))
+        ->and($fileNames)->not->toContain(CreateFoundationShowcaseMediaAction::Image . '.jpg');
+});
+
+it('gives every seeded demo image alt text and a credit in each language', function (): void {
+    useNamedDemoImages(['owls']);
+    Queue::fake();
+    Storage::fake('public');
+    config()->set('media-library.disk_name', 'public');
+    config()->set('media-library.conversions_disk', 'public');
+
+    $demoCreator = new DemoCreator;
+    $english = Language::factory()->default()->create();
+    $french = Language::factory()->create(['code' => 'fr']);
+    $site = Site::factory()->language($english)->default()->withTranslations($english)->create();
+
+    $page = $demoCreator->createPage(['name' => ['en' => 'Owls'], 'title' => ['en' => 'Owls']], $site, $site->languages, null, null, null, false);
+    assert($page instanceof Page);
+    $demoCreator->createMedia($page, 'owls');
+
+    $media = $page->refresh()->getFirstMedia(MediaCollectionEnum::Image->value);
+    assert($media instanceof Media);
+
+    foreach ([$english, $french] as $language) {
+        expect($media->getAltText($language))->toBe(DemoMediaMetadata::altFor('owls.jpg'))
+            ->and($media->getCredit($language))->toBe(DemoMediaMetadata::Credit);
+    }
+});
+
+it('treats bundled files with identical content as one photograph', function (): void {
+    $identical = collect(File::glob(dirname(__DIR__, 3) . '/demo/img/*.jpg'))
+        ->groupBy(fn (string $path): string => (string) md5_file($path))
+        ->filter(fn (Collection $paths): bool => $paths->count() > 1)
+        ->map(fn (Collection $paths): array => $paths->map(fn (string $path): string => pathinfo($path, PATHINFO_FILENAME))->sort()->values()->all())
+        ->values();
+
+    $declared = collect(DemoMediaMetadata::Twins)
+        ->map(fn (string $original, string $copy): array => collect([$original, $copy])->sort()->values()->all())
+        ->values();
+
+    expect($identical->sortBy(0)->values()->all())->toBe($declared->sortBy(0)->values()->all());
+
+    foreach (DemoMediaMetadata::Twins as $copy => $original) {
+        expect(DemoMediaMetadata::altFor($copy . '.jpg'))->toBe(DemoMediaMetadata::altFor($original . '.jpg'));
+    }
+});
+
+it('does not pick the identical twin of a photograph already in the library', function (): void {
+    useNamedDemoImages(['falcon']);
+    Queue::fake();
+    Storage::fake('public');
+    config()->set('media-library.disk_name', 'public');
+    config()->set('media-library.conversions_disk', 'public');
+
+    $language = Language::factory()->default()->create();
+    $site = Site::factory()->language($language)->default()->withTranslations($language)->create();
+    $demoCreator = new DemoCreator;
+    $page = $demoCreator->createPage(['name' => ['en' => 'Eagle'], 'title' => ['en' => 'Eagle']], $site, $site->languages, null, null, null, false);
+    assert($page instanceof Page);
+    $demoCreator->createMedia($page, 'falcon');
+
+    foreach (range(1, 20) as $attempt) {
+        expect(DemoMediaMetadata::pickUnused(['bald-eagle', 'owls']))->toBe('owls');
+    }
+});
+
 it('skips media creation for unsaved models', function (): void {
     useTinyDemoResources();
     Queue::fake();
@@ -752,3 +844,35 @@ it('keeps an authored home page description when the demo site is set up again',
 
     expect($home->translations()->where('language_id', $language->id)->firstOrFail()->meta_description)->toBe('Written by an editor.');
 });
+
+/**
+ * @param  list<string>  $names
+ */
+function useNamedDemoImages(array $names): void
+{
+    $demoDirectory = sys_get_temp_dir() . '/capell-demo-kit-named-' . uniqid();
+    $imageDirectory = $demoDirectory . '/img';
+    File::ensureDirectoryExists($imageDirectory);
+    File::ensureDirectoryExists($demoDirectory . '/video');
+
+    $image = imagecreatetruecolor(16, 16);
+    assert($image instanceof GdImage);
+
+    foreach ($names as $name) {
+        imagejpeg($image, $imageDirectory . '/' . $name . '.jpg', 85);
+    }
+
+    test()->beforeApplicationDestroyed(function () use ($demoDirectory): void {
+        File::deleteDirectory($demoDirectory);
+    });
+
+    app()->instance(DemoResourceResolver::class, new readonly class($demoDirectory)
+    {
+        public function __construct(private string $demoDirectory) {}
+
+        public function resolve(?string $folder): string
+        {
+            return $this->demoDirectory . ($folder === null || $folder === '' ? '' : '/' . ltrim($folder, '/'));
+        }
+    });
+}

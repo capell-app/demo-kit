@@ -4,7 +4,7 @@ Demo Kit installs example sites, pages, content, media, and supporting users so 
 
 ## Do I need to do anything?
 
-Usually no. When you need sample data locally, an extension manager can open **System -> Demo Kit**, choose **Plan demo generation**, enter the site URL, and optionally select the sites and languages to populate. Review the plan, then choose **Queue reviewed generation** to confirm it. For a full reproducible multi-site fixture, an operator can use the `capell:demo-kit-full-demo` command with a chosen seed.
+Usually no. When you need sample data locally, an extension manager can open **Developer > Demo Kit**, choose **Plan demo generation**, enter the site URL, and optionally select the sites and languages to populate. Review the plan, then choose **Queue reviewed generation** to confirm it. For a full reproducible multi-site fixture, an operator can use the `capell:demo-kit-full-demo` command with a chosen seed.
 
 ## Where it shows up
 

@@ -12,6 +12,7 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
+use Capell\DemoKit\Support\DemoMediaMetadata;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -134,7 +135,7 @@ final class CreateKitchenSinkContextPagesAction
         $path = $this->demoImagePath($name);
 
         if ($path !== null) {
-            $model->addMedia($path)->preservingOriginal()->toMediaCollection(MediaCollectionEnum::Image->value);
+            DemoMediaMetadata::apply($model->addMedia($path)->preservingOriginal()->toMediaCollection(MediaCollectionEnum::Image->value));
         }
     }
 
@@ -159,7 +160,7 @@ final class CreateKitchenSinkContextPagesAction
 
     private function imageNameForIndex(int $index): string
     {
-        $images = ['pricing', 'fresh-water', 'salt-water', 'birds', 'fish', 'reptiles', 'mammals', 'cats', 'dogs', 'sharks', 'owls', 'eagles'];
+        $images = ['pricing', 'fresh-water', 'salt-water', 'falcon', 'fish', 'reptiles', 'mammals', 'cats', 'dogs', 'sharks', 'owls', 'eagles'];
 
         return $images[($index - 1) % count($images)];
     }

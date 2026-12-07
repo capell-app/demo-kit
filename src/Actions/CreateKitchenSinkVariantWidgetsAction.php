@@ -6,6 +6,7 @@ namespace Capell\DemoKit\Actions;
 
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Language;
+use Capell\DemoKit\Support\DemoMediaMetadata;
 use Capell\LayoutBuilder\Models\Widget;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -142,13 +143,13 @@ final class CreateKitchenSinkVariantWidgetsAction
         $path = File::exists($preferred) ? $preferred : ($fallbacks !== false && $fallbacks !== [] ? ($fallbacks[crc32($name) % count($fallbacks)] ?? null) : null);
 
         if (is_string($path)) {
-            $model->addMedia($path)->preservingOriginal()->toMediaCollection(MediaCollectionEnum::BackgroundImage->value);
+            DemoMediaMetadata::apply($model->addMedia($path)->preservingOriginal()->toMediaCollection(MediaCollectionEnum::BackgroundImage->value));
         }
     }
 
     private function imageNameForIndex(int $index): string
     {
-        $images = ['pricing', 'fresh-water', 'salt-water', 'birds', 'fish', 'reptiles', 'mammals', 'cats', 'dogs', 'sharks', 'owls', 'eagles'];
+        $images = ['pricing', 'fresh-water', 'salt-water', 'falcon', 'fish', 'reptiles', 'mammals', 'cats', 'dogs', 'sharks', 'owls', 'eagles'];
 
         return $images[($index - 1) % count($images)];
     }
