@@ -84,7 +84,7 @@ it('registers the guarded prepare and restore command', function (): void {
     ));
 
     expect($fixtureEntries)->toHaveCount(18)
-        ->and(array_column($entries, 'id'))->not->toContain('demo-kit-reset-completed', 'demo-kit-reset-completed-mobile');
+        ->and(array_column($entries, 'id'))->not->toContain('demo-kit-reset-completed')->not->toContain('demo-kit-reset-completed-mobile');
     foreach ($fixtureEntries as $entry) {
         if (! is_array($entry)
             || data_get($entry, 'entryState.setup.command') !== 'capell:demo-kit-screenshot-fixture'

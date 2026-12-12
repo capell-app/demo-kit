@@ -92,7 +92,7 @@ final class AssertDefaultDemoInstallHealthAction
                 label: 'Demo Kit: home page present',
                 passed: false,
                 message: 'No published homepage was found for the default site.',
-                remediation: 'Rerun php artisan capell:install --fresh --demo and confirm the theme demo step completes.',
+                remediation: 'Rerun php artisan capell:install --force --demo and confirm the theme demo step completes.',
                 id: 'legacy.default.demo.homepage.exists',
             );
         }
@@ -290,7 +290,7 @@ final class AssertDefaultDemoInstallHealthAction
                 label: 'Demo Kit: expected media present',
                 passed: false,
                 message: sprintf('Demo has %d media record(s); expected at least %d.', $count, $this->profile->minimumMediaCount),
-                remediation: 'Rerun php artisan capell:install --fresh --demo and confirm media fixtures publish successfully.',
+                remediation: 'Rerun php artisan capell:install --force --demo and confirm media fixtures publish successfully.',
                 id: 'legacy.default.demo.media.count',
             );
         }
