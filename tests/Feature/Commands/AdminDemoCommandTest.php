@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 it('keeps progress messages short enough to preserve the bar width', function (): void {
-    CapellCore::forcePackageInstalled('capell-app/content-sections', false);
     CapellCore::forcePackageInstalled('capell-app/layout-builder', false);
     $user = User::factory()->create(['email' => 'progress@example.test']);
     $longName = 'Dogs Spaniel Springer Spaniel English Springer Spaniel Show English Springer Spaniel';
@@ -57,7 +56,6 @@ it('keeps progress messages short enough to preserve the bar width', function ()
 });
 
 it('runs demo command successfully', function (): void {
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
     CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     $user = User::factory()->create(['email' => 'admin@example.com']);
@@ -150,7 +148,6 @@ it('runs demo command successfully', function (): void {
 });
 
 it('skips layout builder demo when the layout demo packages are not installed', function (): void {
-    CapellCore::forcePackageInstalled('capell-app/content-sections', false);
     CapellCore::forcePackageInstalled('capell-app/layout-builder', false);
 
     $user = User::factory()->create(['email' => 'admin@example.com']);
@@ -184,7 +181,6 @@ it('skips layout builder demo when the layout demo packages are not installed', 
 });
 
 it('skips default demo users when requested', function (): void {
-    CapellCore::forcePackageInstalled('capell-app/content-sections', false);
     CapellCore::forcePackageInstalled('capell-app/layout-builder', false);
 
     $user = User::factory()->create(['email' => 'admin@example.com']);

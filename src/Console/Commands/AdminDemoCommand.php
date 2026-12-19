@@ -46,8 +46,6 @@ class AdminDemoCommand extends Command
 
     private const int PROGRESS_MESSAGE_WIDTH = 32;
 
-    private const string CONTENT_SECTIONS_PACKAGE = 'capell-app/content-sections';
-
     private const string LAYOUT_BUILDER_PACKAGE = 'capell-app/layout-builder';
 
     /**
@@ -398,7 +396,6 @@ class AdminDemoCommand extends Command
     private function shouldRunLayoutBuilderDemo(): bool
     {
         return CapellCore::isPackageInstalled(self::LAYOUT_BUILDER_PACKAGE)
-            && CapellCore::isPackageInstalled(self::CONTENT_SECTIONS_PACKAGE)
             && class_exists(CreateLayoutBuilderDemoSiteAction::class);
     }
 

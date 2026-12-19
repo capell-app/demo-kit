@@ -121,7 +121,6 @@ it('creates full multi site and language demo data and runs package demos', func
 
     $installedSite = Site::factory()->create(['name' => 'Main Site']);
 
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
     CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     CapellCore::registerPackage(name: 'vendor/example-package');
@@ -177,7 +176,6 @@ it('forwards the chosen author username to package demos', function (): void {
 
     $author = User::factory()->create(['email' => 'author@example.com']);
 
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
     CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     CapellCore::registerPackage(name: 'vendor/example-package');
@@ -240,7 +238,6 @@ it('refuses to run in the production environment without an override', function 
 it('only runs package demos selected by packages option', function (): void {
     TrackingDemoCommand::reset();
 
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
     CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     foreach (['vendor/selected-package', 'vendor/skipped-package'] as $packageName) {
@@ -290,7 +287,6 @@ it('only runs package demos selected by packages option', function (): void {
 it('uses a compact quick profile when full demo counts are omitted', function (): void {
     TrackingDemoCommand::reset();
 
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
     CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     CapellCore::registerPackage(name: 'vendor/quick-package');
@@ -336,17 +332,16 @@ it('uses a compact quick profile when full demo counts are omitted', function ()
 it('runs non theme package demos and only the selected theme demo when theme option is provided', function (): void {
     TrackingDemoCommand::reset();
 
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
     CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     CapellCore::registerPackage(name: 'vendor/example-package');
     CapellCore::forcePackageInstalled('vendor/example-package');
     CapellCore::getPackage('vendor/example-package')->demoCommand = 'test:package-demo';
 
-    CapellCore::registerPackage(name: 'capell-app/theme-liquid-glass', type: PackageTypeEnum::Theme);
-    CapellCore::forcePackageInstalled('capell-app/theme-liquid-glass');
-    CapellCore::getPackage('capell-app/theme-liquid-glass')->demoCommand = 'test:liquid-glass-demo';
-    CapellCore::getPackage('capell-app/theme-liquid-glass')->themeKey = 'liquid-glass';
+    CapellCore::registerPackage(name: 'capell-app/theme-knowledge', type: PackageTypeEnum::Theme);
+    CapellCore::forcePackageInstalled('capell-app/theme-knowledge');
+    CapellCore::getPackage('capell-app/theme-knowledge')->demoCommand = 'test:knowledge-demo';
+    CapellCore::getPackage('capell-app/theme-knowledge')->themeKey = 'knowledge';
 
     CapellCore::registerPackage(name: 'capell-app/theme-platform', type: PackageTypeEnum::Theme);
     CapellCore::forcePackageInstalled('capell-app/theme-platform');
@@ -358,7 +353,7 @@ it('runs non theme package demos and only the selected theme demo when theme opt
         ->andReturn(true);
 
     Artisan::registerCommand(new TrackingDemoCommand('test:package-demo {--url=} {--user=} {--languages=*} {--sites=*}'));
-    Artisan::registerCommand(new TrackingDemoCommand('test:liquid-glass-demo {--url=} {--user=} {--languages=*} {--sites=*}'));
+    Artisan::registerCommand(new TrackingDemoCommand('test:knowledge-demo {--url=} {--user=} {--languages=*} {--sites=*}'));
     Artisan::registerCommand(new TrackingDemoCommand('test:platform-demo {--url=} {--user=} {--languages=*} {--sites=*}'));
 
     app()->bind(PageCreator::class, function (): PageCreator {
@@ -383,14 +378,14 @@ it('runs non theme package demos and only the selected theme demo when theme opt
         '--languages' => 'en',
         '--sites' => 'Main Site',
         '--page-count' => 1,
-        '--theme' => 'liquid-glass',
+        '--theme' => 'knowledge',
         '--force' => true,
     ])->assertExitCode(0);
 
     capell_expect(TrackingDemoCommand::$executionOrder)
         ->toHaveCount(2)
         ->toContain('test:package-demo')
-        ->toContain('test:liquid-glass-demo')
+        ->toContain('test:knowledge-demo')
         ->not->toContain('test:platform-demo');
 });
 
