@@ -230,6 +230,27 @@ it('seeds the Foundation showcase article in every site language rather than fal
         'de' => 'Die Flussmündung im ersten Licht',
         'ar' => 'مصب النهر عند أول ضوء',
     ]);
+
+    expect($article->translations->every(fn ($translation): bool => filled(data_get($translation->meta, 'description'))))->toBeTrue();
+});
+
+it('gives every Foundation showcase page a meta description in every language', function (): void {
+    $plan = showcaseFixtureSitePlan();
+
+    CreateLayoutBuilderDemoSiteAction::run($plan);
+
+    $translations = Page::query()
+        ->where('site_id', $plan->site->getKey())
+        ->whereNotNull('meta->demo_fixture')
+        ->with('translations')
+        ->get()
+        ->flatMap(fn (Page $page) => $page->translations);
+
+    expect($translations)->not->toBeEmpty();
+
+    foreach ($translations as $translation) {
+        expect(data_get($translation->meta, 'description'))->toBeString()->not->toBeEmpty();
+    }
 });
 
 it('seeds the Foundation showcase visit section once, with both child pages under it', function (): void {

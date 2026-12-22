@@ -91,6 +91,7 @@ final class FoundationShowcasePageWriter
                 . '<p>' . e($copy['body']) . '</p>',
             'meta' => [
                 'slug' => $slug,
+                'description' => $copy['summary'],
                 'label' => $copy['title'],
                 'demo_fixture' => $fixture,
             ],

@@ -116,6 +116,7 @@ final class CreateKitchenSinkContextPagesAction
                 'summary' => $data['summary'],
                 'meta' => [
                     'slug' => $data['slug'],
+                    'description' => $data['summary'],
                     'label' => $data['name'],
                     'exclude_from_footer' => true,
                     'demo_fixture' => 'kitchen-sink-context',

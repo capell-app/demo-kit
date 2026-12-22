@@ -139,6 +139,18 @@ it('installs the kitchen sink demo page idempotently', function (): void {
     expect($footer->pages)->toBeEmpty();
 });
 
+it('gives the kitchen sink page and every context page a meta description', function (): void {
+    InstallKitchenSinkDemoPageAction::run();
+
+    $translations = Translation::query()->where('translatable_type', (new Page)->getMorphClass())->get();
+
+    expect($translations)->not->toBeEmpty();
+
+    foreach ($translations as $translation) {
+        expect(data_get($translation->meta, 'description'))->toBeString()->not->toBeEmpty();
+    }
+});
+
 it('installs the kitchen sink demo page on the default site and primary language', function (): void {
     $primaryLanguage = Language::factory()->create(['code' => 'de']);
     $secondaryLanguage = Language::factory()->english()->create();

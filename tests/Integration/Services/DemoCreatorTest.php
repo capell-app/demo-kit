@@ -24,6 +24,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -843,6 +844,20 @@ it('keeps an authored home page description when the demo site is set up again',
     (new DemoCreator)->setupSite($site);
 
     expect($home->translations()->where('language_id', $language->id)->firstOrFail()->meta_description)->toBe('Written by an editor.');
+});
+
+it('replaces the description Core seeds on a new home page with the demo description', function (): void {
+    $language = Language::factory()->default()->create();
+    $site = Site::factory()->language($language)->default()->withTranslations($language)->create(['name' => 'demo']);
+    $coreDefault = 'Welcome to Demo. Find out what we do.';
+    Lang::addLines(['generic.home_meta_description' => 'Welcome to :site. Find out what we do.'], 'en', 'capell');
+    $home = Page::factory()->site($site)->home()->withTranslations($language, ['title' => 'Demo', 'content' => '<p>Welcome to Demo</p>', 'meta' => ['description' => $coreDefault]])->create();
+
+    (new DemoCreator)->setupSite($site);
+
+    expect($home->translations()->where('language_id', $language->id)->firstOrFail()->meta_description)
+        ->not->toBe($coreDefault)
+        ->not->toBe('');
 });
 
 /**

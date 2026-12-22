@@ -140,7 +140,7 @@ class DemoCreator extends ApDemoWidgetCreator
                 ],
             ]);
 
-            $this->seedHomeDescription($site, $language, $localizedMeta['description']);
+            $this->seedHomeDescription($site, $language, $localizedMeta['description'], $title);
 
             $path = '';
             if (! $language->default) {
@@ -364,9 +364,10 @@ class DemoCreator extends ApDemoWidgetCreator
 
     /**
      * The home page falls back to its first words of content for the share and search description, which on a fresh
-     * demo is the generic welcome line. An authored description is never replaced.
+     * demo is the generic welcome line. An authored description is never replaced, but the one Core seeds on a new home
+     * page is not authored, so it is replaced.
      */
-    private function seedHomeDescription(Site $site, Language $language, string $description): void
+    private function seedHomeDescription(Site $site, Language $language, string $description, string $title): void
     {
         $translation = $site->getHomePage($language)?->translations()->where('language_id', $language->id)->first();
 
@@ -376,7 +377,10 @@ class DemoCreator extends ApDemoWidgetCreator
 
         $meta = (array) $translation->meta;
 
-        if (is_string($meta['description'] ?? null) && $meta['description'] !== '') {
+        $current = $meta['description'] ?? null;
+        $coreDefault = __('capell::generic.home_meta_description', ['site' => $title], (string) $language->code);
+
+        if (is_string($current) && $current !== '' && $current !== $coreDefault) {
             return;
         }
 

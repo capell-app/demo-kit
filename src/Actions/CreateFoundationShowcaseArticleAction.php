@@ -87,6 +87,7 @@ final class CreateFoundationShowcaseArticleAction
                 . '<p>' . e($copy['body']) . '</p>',
             'meta' => [
                 'slug' => self::Slug,
+                'description' => $copy['summary'],
                 'label' => $copy['title'],
                 'demo_fixture' => self::Fixture,
             ],

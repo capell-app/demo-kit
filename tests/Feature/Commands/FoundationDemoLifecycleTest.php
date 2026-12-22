@@ -83,6 +83,8 @@ it('preserves explicit Foundation targets languages and URL through the real man
                     generateStaticSite: false,
                     demoSites: ['Existing Foundation', 'Disposable Foundation'],
                     demoLanguages: ['en', 'fr'],
+                    // Core runs a theme demo only on a new or freshly wiped site.
+                    freshInstall: true,
                     selectedThemeKey: FoundationThemeServiceProvider::THEME_KEY,
                 ),
                 null,
@@ -115,3 +117,34 @@ it('preserves explicit Foundation targets languages and URL through the real man
         DemoPackageAction::resetProcessFactory();
     }
 })->with(['Demo Kit', 'Core installer', 'Artisan arrays']);
+
+it('leaves the named demo sites alone when the Core installer re-runs a theme demo onto an existing site', function (): void {
+    $existing = Site::factory()->create(['name' => 'Existing Foundation'])->refresh();
+    $package = CapellCore::getPackage(FoundationThemeServiceProvider::$packageName);
+    DemoPackageAction::setProcessFactory(fn (array $command): object => throw new RuntimeException('A re-run must not dispatch the theme demo.'));
+
+    try {
+        resolve(InstallPackagesAction::class)->demoPackage(
+            new InstallInputData(
+                siteUrl: 'https://reviewed-foundation.test',
+                packages: [$package->name],
+                languages: ['de'],
+                demoContent: true,
+                cachesToClear: [],
+                generateSitemap: false,
+                generateStaticSite: false,
+                demoSites: ['Existing Foundation', 'Disposable Foundation'],
+                demoLanguages: ['en', 'fr'],
+                selectedThemeKey: FoundationThemeServiceProvider::THEME_KEY,
+            ),
+            null,
+            $package->name,
+            new NullProgressReporter,
+        );
+
+        expect(Site::query()->where('name', 'Disposable Foundation')->exists())->toBeFalse()
+            ->and($existing->pages()->count())->toBe(0);
+    } finally {
+        DemoPackageAction::resetProcessFactory();
+    }
+});

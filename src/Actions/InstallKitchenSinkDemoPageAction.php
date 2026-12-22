@@ -459,6 +459,7 @@ final class InstallKitchenSinkDemoPageAction
                 'summary' => 'A CMS stress fixture for testing Capell widget rendering, lazy loading, media, and accessibility.',
                 'meta' => [
                     'slug' => self::PageSlug,
+                    'description' => 'A CMS stress fixture for testing Capell widget rendering, lazy loading, media, and accessibility.',
                     'label' => self::PageName,
                     'exclude_from_footer' => true,
                     'demo_fixture' => 'kitchen-sink',
