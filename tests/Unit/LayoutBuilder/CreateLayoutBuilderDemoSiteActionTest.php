@@ -25,6 +25,7 @@ use Capell\FormBuilder\Models\Form;
 use Capell\LayoutBuilder\Actions\InstallPackageAction as LayoutBuilderInstallPackageAction;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Support\CapellLayoutBuilderManager;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -82,7 +83,7 @@ it('builds homepage showcase layout widgets and nested content tree pages', func
         'containers' => [
             'secondary' => [
                 'meta' => ['colspan' => 4],
-                'widgets' => [['widget_key' => 'existing-secondary']],
+                'widgets' => [['widget_key' => 'page-content']],
             ],
             'hero' => [
                 'meta' => ['colspan' => 12],
@@ -128,14 +129,25 @@ it('builds homepage showcase layout widgets and nested content tree pages', func
             'capell-home-hero-command-center',
             'capell-home-proof-strip',
             'capell-home-demo-showcase',
-            'capell-home-demo-widgets-carousel',
-            'capell-extension-marketplace-showcase',
             'capell-home-technical-pipeline',
-            'capell-home-route-split',
             'capell-home-final-cta',
         ])
-        ->and(Widget::query()->whereIn('key', $layout->widgets)->count())->toBe(8)
+        ->and(Widget::query()->whereIn('key', $layout->widgets)->count())->toBe(5)
         ->and($childContent->parent_id)->toBe($rootContent->getKey());
+});
+
+it('leaves the home page that an earlier demo made whole', function (): void {
+    // Catches: new words in five of the older page's eight sections, beside the older words in the other three.
+    $plan = showcaseFixtureSitePlan();
+    CreateLayoutBuilderDemoSiteAction::run($plan);
+    $strip = Widget::query()->where('key', 'capell-home-proof-strip')->firstOrFail();
+    InstalledRecord::record($strip->forceFill(['meta' => [...$strip->meta ?? [], 'content' => ['heading' => 'The earlier words']]]));
+    // The earlier demo marked its sections, but not the layout.
+    Layout::query()->where('key', LayoutEnum::Home)->firstOrFail()->forceFill(['admin' => null])->save();
+
+    CreateLayoutBuilderDemoSiteAction::run($plan);
+
+    expect(data_get($strip->refresh()->meta, 'content.heading'))->toBe('The earlier words');
 });
 
 it('builds nested content tree pages without english names', function (): void {

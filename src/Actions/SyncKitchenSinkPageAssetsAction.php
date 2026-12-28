@@ -7,6 +7,8 @@ namespace Capell\DemoKit\Actions;
 use Capell\Core\Models\Page;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Models\WidgetAsset;
+use Capell\LayoutBuilder\Support\Creator\DemoFingerprint;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use DateTimeInterface;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -19,6 +21,8 @@ final class SyncKitchenSinkPageAssetsAction
     use AsFake;
     use AsObject;
 
+    private const string MARK = DemoFingerprint::KEY . ':items';
+
     /**
      * @param  list<Page>  $contextPages
      * @param  list<array{widget_key: string, source_key: string, occurrence: int, stress_index: int, variant: string, lazy: bool}>  $entries
@@ -26,6 +30,15 @@ final class SyncKitchenSinkPageAssetsAction
      */
     public function handle(Page $page, array $contextPages, array $entries, array $pageAssetWidgetKeys, string $latestPagesWidgetKey, int $contextAssetLimit): void
     {
+        $placed = $this->placed($page);
+
+        // They are placed anew on every run, unless somebody changed, added or removed one since.
+        if (($placed !== [] || DemoFingerprint::isMarked($page, self::MARK)) && ! DemoFingerprint::matches($page, $placed, self::MARK)) {
+            KeptRecords::note($page);
+
+            return;
+        }
+
         WidgetAsset::query()
             ->where('pageable_type', $page->getMorphClass())
             ->where('pageable_id', $page->getKey())
@@ -101,6 +114,23 @@ final class SyncKitchenSinkPageAssetsAction
         foreach (array_chunk($rows, 500) as $chunk) {
             WidgetAsset::query()->insert($chunk);
         }
+
+        DemoFingerprint::mark($page, $this->placed($page), self::MARK);
+        $page->saveQuietly();
+    }
+
+    /** @return array<string, array<int, mixed>> The items on the page, whatever their ids. */
+    private function placed(Page $page): array
+    {
+        $items = WidgetAsset::query()
+            ->where('pageable_type', $page->getMorphClass())
+            ->where('pageable_id', $page->getKey())
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (WidgetAsset $item): array => $item->only(['widget_id', 'container', 'occurrence', 'asset_type', 'asset_id', 'order', 'meta']))
+            ->all();
+
+        return $items === [] ? [] : ['items' => $items];
     }
 
     /**

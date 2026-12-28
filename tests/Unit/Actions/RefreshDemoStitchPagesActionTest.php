@@ -12,6 +12,7 @@ use Capell\DemoKit\Actions\RefreshDemoStitchPagesAction;
 use Capell\DemoKit\Support\Creator\DemoCreator;
 use Capell\LayoutBuilder\Actions\InstallPackageAction as LayoutBuilderInstallPackageAction;
 use Capell\LayoutBuilder\Support\CapellLayoutBuilderManager;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
@@ -38,7 +39,7 @@ beforeEach(function (): void {
             ): Page {
                 $pageType = Blueprint::query()->pageType()->default()->firstOrFail();
 
-                return Page::factory()
+                $page = Page::factory()
                     ->site($site)
                     ->type($pageType)
                     ->withTranslations($languages, ['title' => $data['name']['en']])
@@ -46,6 +47,9 @@ beforeEach(function (): void {
                         'name' => $data['name']['en'],
                         'parent_id' => $parent?->getKey(),
                     ]);
+                InstalledRecord::record($page);
+
+                return $page;
             });
         $creator->shouldReceive('refreshDemoPage')
             ->andReturnUsing(function (Page $page, EloquentCollection $languages, bool $refreshUrls = true): Page {
@@ -77,6 +81,7 @@ it('refreshes the default site pages and repairs child parentage', function (): 
         ->parent($wrongParent)
         ->withTranslations($language)
         ->create(['name' => 'Implementation']);
+    InstalledRecord::record($implementation);
 
     $pages = RefreshDemoStitchPagesAction::run(force: true);
 
@@ -110,6 +115,9 @@ it('deactivates duplicate active urls left behind by refreshed pages', function 
     $contact = Page::factory()->site($site)->type($pageType)->withTranslations($language)->create(['name' => 'Contact']);
     $duplicate = Page::factory()->site($site)->type($pageType)->withTranslations($language)->create(['name' => 'Duplicate Contact']);
 
+    InstalledRecord::record($contact);
+    InstalledRecord::record($duplicate);
+
     $duplicateUrl = new PageUrl;
 
     PageUrl::withoutEvents(function () use ($site, $language, $contact, $duplicate, &$duplicateUrl): void {
@@ -135,6 +143,25 @@ it('deactivates duplicate active urls left behind by refreshed pages', function 
     RefreshDemoStitchPagesAction::run(force: true);
 
     expect($duplicateUrl->refresh()->status)->toBeFalse();
+});
+
+it('refreshes a site that still has the address of an uninstalled extension, and leaves that address alone', function (): void {
+    $language = Language::factory()->english()->create();
+    $site = Site::factory()->default()->language($language)->withTranslations($language)->create();
+    $leftBehind = Page::factory()->site($site)->create(['name' => 'Left behind']);
+    $address = PageUrl::withoutEvents(fn (): PageUrl => PageUrl::query()->create([
+        'site_id' => $site->getKey(),
+        'language_id' => $language->getKey(),
+        'pageable_type' => 'record_of_an_uninstalled_extension',
+        'pageable_id' => $leftBehind->getKey(),
+        'url' => '/blog/left-behind',
+        'status' => true,
+    ]));
+
+    $refreshed = RefreshDemoStitchPagesAction::run(force: true);
+
+    expect($refreshed)->toHaveCount(23);
+    expect(PageUrl::query()->whereKey($address->getKey())->where('status', true)->exists())->toBeTrue();
 });
 
 it('returns command failures for invalid refresh options and success with force', function (): void {

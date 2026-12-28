@@ -6,6 +6,7 @@ namespace Capell\DemoKit\Console\Commands;
 
 use Capell\DemoKit\Actions\RefreshDemoStitchPagesAction;
 use Capell\DemoKit\Console\Commands\Concerns\GuardsAgainstProduction;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 
@@ -28,11 +29,14 @@ final class RefreshDemoStitchPagesCommand extends Command
         }
 
         try {
-            $pages = RefreshDemoStitchPagesAction::run(
-                $this->stringOption('site'),
-                $this->stringOption('language'),
-                (bool) $this->option('force'),
-            );
+            $pages = collect();
+            $kept = KeptRecords::during(function () use (&$pages): void {
+                $pages = RefreshDemoStitchPagesAction::run(
+                    $this->stringOption('site'),
+                    $this->stringOption('language'),
+                    (bool) $this->option('force'),
+                );
+            });
         } catch (InvalidArgumentException $invalidArgumentException) {
             $this->error($invalidArgumentException->getMessage());
 
@@ -40,6 +44,10 @@ final class RefreshDemoStitchPagesCommand extends Command
         }
 
         $this->info(sprintf('Refreshed %d Stitch demo pages.', $pages->count()));
+
+        foreach ($kept->lines() as $line) {
+            $this->line($line);
+        }
 
         return self::SUCCESS;
     }

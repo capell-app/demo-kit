@@ -120,11 +120,8 @@
     ];
 
     $lessonContent = [
-        'Contact' => ['Contact form', 'Intro copy, routing cards, and form fields are separate widgets so qualification can change without rebuilding the page.'],
         'Services' => ['Service layout', 'The atelier view combines a split introduction, service board carousel, proof metrics, and a process timeline.'],
-        'Pricing' => ['Pricing layout', 'Plan cards, pricing questions, and implementation scoping live on the pricing route instead of overloading the homepage.'],
-        'Implementation' => ['Scoped child page', 'This child page keeps commercial guardrails under Pricing while reusing the same content renderer. widget'],
-        'Resources' => ['Resource hub', 'Featured content, category filters, resource cards, and toolkit CTA are assembled as distinct reusable sections.'],
+        'Implementation' => ['Scoped child page', 'This child page keeps commercial guardrails under Pricing while reusing the same content renderer.'],
         'FAQ' => ['Support layout', 'A no-hero page can still use saved CMS copy, accordion content, and a calm support template.'],
         'Home, Buildings and Architecture' => ['Article layout', 'Article metadata and body copy stay focused while related proof modules remain in the page template.'],
         'Compliance' => ['Location child page', 'Regional detail pages inherit the shared location structure while keeping local obligations editable.'],
@@ -151,8 +148,8 @@
 >
     @once
         <style>
-            .dark .capell-demo-page-content :where(article, aside, div, form, a)[class*='bg-white'],
-            .dark .capell-demo-page-content :where(article, aside, div, form, a)[class*='bg-slate-50'] {
+            .dark .capell-demo-page-content :where(article, aside, details, div, form, ol, section, a)[class*='bg-white'],
+            .dark .capell-demo-page-content :where(article, aside, details, div, form, ol, section, a)[class*='bg-slate-50'] {
                 background-color: rgb(15 23 42 / 0.82);
             }
 
@@ -162,7 +159,7 @@
 
             .dark
                 .capell-demo-page-content
-                :where(article, aside, div, form, a, input, textarea)[class*='border-slate'] {
+                :where(article, aside, details, div, form, ol, section, a, input, textarea)[class*='border-slate'] {
                 border-color: rgb(255 255 255 / 0.12);
             }
 
@@ -177,14 +174,19 @@
 
             .dark .capell-demo-page-content :where(p, span, dd)[class*='text-slate-600'],
             .dark .capell-demo-page-content :where(p, span, dd)[class*='text-slate-700'],
-            .dark .capell-demo-page-content :where(label)[class*='text-slate-800'] {
+            .dark .capell-demo-page-content :where(label)[class*='text-slate-800'],
+            .dark .capell-demo-page-content [class*='prose-p:text-slate-600'] p {
                 color: rgb(203 213 225);
+            }
+
+            .dark .capell-demo-page-content :where(p, span, strong)[class*='text-[#0f766e]'] {
+                color: rgb(94 234 212);
             }
         </style>
     @endonce
 
-    @if ($content && ! $isContactPage)
-        <div class="mx-auto max-w-4xl px-[6%] py-8 xl:px-0">
+    @if ($content)
+        <div class="mx-auto max-w-[1200px] px-[6%] pt-8 xl:px-0">
             <x-capell::content
                 class="prose-p:text-pretty prose-p:text-slate-600 prose-p:leading-8"
                 :content="$content"
@@ -267,199 +269,6 @@
                     @endforeach
                 </div>
             </section>
-        @elseif ($pageName === 'Contact')
-            @once
-                <style>
-
-                    @media(min-width: 1024px)
-                    {
-                                           .capell-demo-contact-gateway {
-                                               grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.72fr);
-                                           }
-                                       }
-                </style>
-            @endonce
-
-            <section
-                id="scoping"
-                class="capell-demo-contact-gateway grid gap-8 border-b border-slate-200/70 py-10 md:py-16 lg:grid-cols-2 lg:items-start"
-            >
-                <div class="grid gap-8">
-                    <div class="grid gap-5">
-                        <p class="text-xs font-extrabold tracking-[0.16em] text-[#0f766e] uppercase">Contact</p>
-                        <h2
-                            class="max-w-[10ch] font-['Manrope','Inter',system-ui,sans-serif] text-5xl leading-[0.98] font-extrabold tracking-normal text-balance text-[#131b2e] md:text-7xl"
-                        >
-                            Start the right conversation
-                        </h2>
-                        <p class="max-w-2xl text-lg leading-8 text-pretty text-slate-600 md:text-xl md:leading-9">Tell us what you are planning, fixing, moving, or partnering on. One governed contact page routes project scoping, technical support, migrations, and partnerships to the right Capell team.</p>
-                    </div>
-
-                    <div
-                        class="grid gap-4 border-y border-slate-300 py-6 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:items-start"
-                    >
-                        <div class="grid gap-2">
-                            <span class="{{ $labelClass }}">
-                                Contact details
-                            </span>
-                            <h3
-                                class="text-2xl leading-tight font-extrabold tracking-normal text-slate-950"
-                            >
-                                Capell Studio, London
-                            </h3>
-                        </div>
-
-                        <div class="grid gap-5">
-                            <p class="text-base leading-7 text-pretty text-slate-600">Remote-first delivery with UK timezone handover. Send an enquiry and the form builder passes it into the right follow-up path.</p>
-                            <dl
-                                class="grid gap-3 text-sm font-bold text-slate-700 sm:grid-cols-2"
-                            >
-                                <div>
-                                    <dt
-                                        class="text-xs tracking-[0.12em] text-slate-500 uppercase"
-                                    >
-                                        Email
-                                    </dt>
-                                    <dd class="mt-1 text-slate-950">
-                                        hello@capell.test
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt
-                                        class="text-xs tracking-[0.12em] text-slate-500 uppercase"
-                                    >
-                                        Typical response
-                                    </dt>
-                                    <dd class="mt-1 text-slate-950">
-                                        Within 4 business hours
-                                    </dd>
-                                </div>
-                            </dl>
-                        </div>
-                    </div>
-
-                    <div class="grid gap-0 border-t border-slate-200">
-                        @foreach ([['Project scoping', 'New implementations', 'Plan content models, package boundaries, layouts, and launch checks before the build starts.'], ['Support', 'Existing site help', 'Route production issues, editor workflow questions, and package troubleshooting to the right owner.'], ['Migration planning', 'Move from legacy CMSs', 'Map pages, redirects, media, structured fields, and verification work into a clear migration path.'], ['Partnerships', 'Agency and technology work', 'Discuss delivery partnerships, packaged integrations, and repeatable theme or content operations.']] as [$label, $title, $copy])
-                            <article
-                                class="grid gap-3 border-b border-slate-200 py-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
-                            >
-                                <span
-                                    class="text-xs font-extrabold tracking-[0.12em] text-[#0f766e] uppercase"
-                                >
-                                    {{ $label }}
-                                </span>
-                                <div class="grid gap-2">
-                                    <h3
-                                        class="text-xl leading-tight font-extrabold tracking-normal text-slate-950"
-                                    >
-                                        {{ $title }}
-                                    </h3>
-                                    <p class="text-base leading-7 text-pretty text-slate-600">{{ $copy }}</p>
-                                </div>
-                            </article>
-                        @endforeach
-                    </div>
-                </div>
-
-                <aside
-                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-[0_24px_80px_rgb(15_23_42_/_0.08)] md:sticky md:top-24 md:p-7"
-                    aria-labelledby="contact-static-form-title"
-                >
-                    <div class="grid gap-2">
-                        <p class="{{ $labelClass }}">Contact form</p>
-                        <h2
-                            id="contact-static-form-title"
-                            class="text-2xl leading-tight font-black text-slate-950"
-                        >
-                            Send an enquiry
-                        </h2>
-                        <p class="text-sm leading-6 text-slate-600">Share the context once. We will route it to the right delivery, support, migration, or partnership lead.</p>
-                    </div>
-
-                    <form
-                        class="mt-6 grid gap-4"
-                        method="post"
-                        action="#"
-                    >
-                        @foreach ([['contact-name', 'name', 'text', 'Name', 'name'], ['contact-email', 'email', 'email', __('capell-demo-kit::form.email'), 'email'], ['contact-company', 'company', 'text', 'Company', 'organization']] as [$id, $name, $type, $label, $autocomplete])
-                            <div class="grid gap-2">
-                                <label
-                                    class="text-sm font-bold text-slate-800"
-                                    for="{{ $id }}"
-                                >
-                                    {{ $label }}
-                                </label>
-                                <input
-                                    id="{{ $id }}"
-                                    name="{{ $name }}"
-                                    type="{{ $type }}"
-                                    autocomplete="{{ $autocomplete }}"
-                                    class="min-h-12 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-950"
-                                />
-                            </div>
-                        @endforeach
-
-                        <div class="grid gap-2">
-                            <label
-                                class="text-sm font-bold text-slate-800"
-                                for="contact-topic"
-                            >
-                                Topic
-                            </label>
-                            <select
-                                id="contact-topic"
-                                name="topic"
-                                class="min-h-12 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-950"
-                            >
-                                <option>Project scoping</option>
-                                <option>Support</option>
-                                <option>Migration planning</option>
-                                <option>Partnerships</option>
-                            </select>
-                        </div>
-
-                        <div class="grid gap-2">
-                            <label
-                                class="text-sm font-bold text-slate-800"
-                                for="contact-message"
-                            >
-                                Message
-                            </label>
-                            <textarea
-                                id="contact-message"
-                                name="message"
-                                rows="5"
-                                class="min-h-32 rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-950"
-                            ></textarea>
-                        </div>
-
-                        <button
-                            type="button"
-                            class="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#0f766e] px-5 font-extrabold text-white transition hover:bg-[#115e59]"
-                        >
-                            Send enquiry
-                        </button>
-                    </form>
-                </aside>
-            </section>
-
-            <section
-                class="grid gap-4 border-y border-slate-200 bg-white py-5 md:grid-cols-3 md:gap-0 md:py-0"
-                aria-label="Contact expectations"
-            >
-                @foreach ([['Response', 'Within 4 business hours'], ['Location', 'London, UK and remote-first'], ['Handover', 'Directly routed to the right team']] as [$label, $value])
-                    <div
-                        class="border-slate-200 px-5 md:border-l md:px-6 md:py-5 md:first:border-l-0"
-                    >
-                        <span class="{{ $labelClass }}">{{ $label }}</span>
-                        <strong
-                            class="widget mt-1 text-base font-extrabold text-slate-950"
-                        >
-                            {{ $value }}
-                        </strong>
-                    </div>
-                @endforeach
-            </section>
         @elseif ($pageName === 'Services')
             <section
                 class="capell-demo-services-atelier {{ $splitSectionClass }}"
@@ -502,12 +311,12 @@
                         class="min-w-full snap-start border border-slate-200 bg-white p-5 md:min-w-0 md:border-y-0 md:border-l-0 md:p-6"
                     >
                         <strong
-                            class="widget font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e] md:text-4xl"
+                            class="block font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e] md:text-4xl"
                         >
                             {{ $value }}
                         </strong>
                         <span
-                            class="widget mt-2 text-sm font-bold text-slate-600"
+                            class="block mt-2 text-sm font-bold text-slate-600"
                         >
                             {{ $label }}
                         </span>
@@ -574,63 +383,6 @@
                     @endforeach
                 </div>
             </section>
-        @elseif ($pageName === 'Pricing')
-            <section class="capell-demo-pricing-matrix {{ $sectionClass }}">
-                <div class="grid gap-5 lg:max-w-4xl">
-                    <p class="{{ $eyebrowClass }}">Pricing control room</p>
-                    <h2 class="{{ $headingClass }}">
-                        Pricing that separates access, support, and delivery
-                        risk
-                    </h2>
-                    <p
-                        class="{{ $introClass }}"
-                    >Compare the commercial model with the same discipline as a CMS rollout: product access first, operational support second, scoped implementation work only when the risk is visible.</p>
-                </div>
-
-                <div class="capell-demo-pricing-grid {{ $carouselClass }}">
-                    @foreach ([['Developer', 'GBP 0', 'For evaluation, prototypes, and local proof-of-concept work.', 'Self-guided', false], ['Agency', 'GBP 99', 'For production teams that need support, package confidence, and release guidance.', 'Popular', true], ['Enterprise', 'Custom', 'For governed estates, multi-site publishing, migrations, and dedicated support paths.', 'Scoped', false]] as [$label, $price, $copy, $badge, $featured])
-                        <article
-                            @class([
-                            $carouselItemClass,
-                            $cardClass,
-                            'border-[#0f766e] bg-teal-50 shadow-[0_18px_48px_rgb(0_92_85_/_0.12)]' => $featured,
-                            'min-h-72' => true,
-                        ])
-                        >
-                            <span
-                                class="{{ $featured ? 'text-xs font-black tracking-normal text-green-700 uppercase' : $labelClass }}"
-                            >
-                                {{ $label }}
-                            </span>
-                            <h3
-                                class="text-4xl leading-none font-black text-slate-950"
-                            >
-                                {{ $price }}
-                            </h3>
-                            <p class="{{ $cardCopyClass }}">{{ $copy }}</p>
-                            <em
-                                class="mt-auto justify-self-start rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-extrabold text-slate-950 not-italic"
-                            >
-                                {{ $badge }}
-                            </em>
-                        </article>
-                    @endforeach
-                </div>
-
-                <section class="grid gap-4 md:grid-cols-3">
-                    @foreach ([['Support', 'Response model', 'Choose support separately from implementation scope so operating costs stay predictable.'], ['Migration', 'Import confidence', 'Add migration help only when source data, redirects, and verification need proof.'], ['Delivery', 'Scoped change', 'Commercial changes are priced before implementation work starts.']] as [$label, $title, $copy])
-                        <article
-                            class="rounded-lg border border-slate-200 bg-slate-50 p-5 md:p-6"
-                        >
-                            <p class="{{ $labelClass }}">{{ $label }}</p>
-                            <h3 class="{{ $cardTitleClass }} mt-3">
-                                {{ $title }}
-                            </h3>
-                            <p class="{{ $cardCopyClass }} mt-3">{{ $copy }}</p>
-                        </article>
-                    @endforeach
-                </section>
-            </section>
         @elseif ($pageName === 'Implementation')
             <section
                 class="capell-demo-implementation-plan my-10 grid gap-8 rounded-2xl bg-linear-to-br from-slate-950 to-blue-900 p-6 shadow-2xl md:my-16 md:p-10"
@@ -666,125 +418,6 @@
                         </article>
                     @endforeach
                 </div>
-            </section>
-        @elseif ($pageName === 'Resources')
-            <section
-                class="capell-demo-resources-library {{ $splitSectionClass }}"
-            >
-                <div class="grid gap-5">
-                    <p class="{{ $eyebrowClass }}">Resource library</p>
-                    <h2 class="{{ $headingClass }}">
-                        Resource library for Capell builders
-                    </h2>
-                    <p
-                        class="{{ $introClass }}"
-                    >Resource index pages need dense but readable cards, filters, article metadata, and implementation references.</p>
-                </div>
-
-                <div
-                    class="grid gap-6 rounded-lg border border-slate-200 bg-white p-5 md:grid-cols-[minmax(0,1fr)_14rem] md:items-end md:p-8"
-                >
-                    <div>
-                        <span class="{{ $labelClass }}">Featured guide</span>
-                        <h3
-                            class="mt-3 font-['Manrope','Inter',system-ui,sans-serif] text-2xl leading-tight font-extrabold text-slate-950 md:text-4xl"
-                        >
-                            Scaling Laravel CMS architecture for 1M+ records
-                        </h3>
-                        <p class="mt-4 text-base leading-7 text-slate-600">A dense implementation note on content modelling, search, cache invalidation, and public rendering at scale.</p>
-                    </div>
-                    <aside class="border-l-4 border-[#0f766e] bg-teal-50 p-4">
-                        <strong
-                            class="widget font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e] md:text-4xl"
-                        >
-                            18 min
-                        </strong>
-                        <span class="widget mt-2 font-bold text-slate-600">
-                            Architecture
-                        </span>
-                    </aside>
-                </div>
-            </section>
-
-            <section
-                class="[&::-webkit-scrollbar]:hidden flex [scrollbar-width:none] gap-2 overflow-x-auto border-b border-slate-200 py-5"
-                aria-label="Resource categories"
-            >
-                @foreach (['All resources', 'Architecture', 'Migration', 'Publishing', 'Theme systems'] as $filter)
-                    <a
-                        @class([
-                            'flex-none rounded-lg border px-4 py-2 text-sm font-extrabold no-underline',
-                            'border-[#0f766e] bg-[#0f766e] text-white' => $loop->first,
-                            'border-slate-200 bg-white text-slate-950' => ! $loop->first,
-                        ])
-                        href="/resources"
-                        @if ($loop->first) aria-current="page" @endif
-                    >
-                        {{ $filter }}
-                    </a>
-                @endforeach
-            </section>
-
-            <section
-                class="[&::-webkit-scrollbar]:hidden flex snap-x [scrollbar-width:none] gap-4 overflow-x-auto border-b border-slate-200 py-8 md:grid md:grid-cols-4 md:overflow-visible"
-            >
-                @foreach ([['Architecture', 'Content models, domains, layouts, and package contracts.', '14 resources'], ['Migration', 'Imports, redirects, media moves, and validation evidence.', '9 resources'], ['Publishing', 'Approval flows, preview discipline, cache, and release checks.', '12 resources'], ['Theme systems', 'Blade surfaces, Tailwind composition, and visual QA.', '8 resources']] as [$title, $copy, $count])
-                    <article class="{{ $carouselItemClass }} {{ $cardClass }}">
-                        <span class="{{ $labelClass }}">{{ $count }}</span>
-                        <h3 class="{{ $cardTitleClass }}">{{ $title }}</h3>
-                        <p class="{{ $cardCopyClass }}">{{ $copy }}</p>
-                    </article>
-                @endforeach
-            </section>
-
-            <section
-                class="capell-demo-resource-index-section {{ $sectionClass }}"
-            >
-                <div class="grid gap-5 lg:max-w-3xl">
-                    <p class="{{ $eyebrowClass }}">Latest insights</p>
-                    <h2 class="{{ $headingClass }}">
-                        Implementation references built for scanning
-                    </h2>
-                </div>
-
-                <div class="capell-demo-resource-index {{ $carouselClass }}">
-                    @foreach ([['Migration', 'Designing imports editors can trust', 'Validate source rows, preserve redirects, and keep rejected records explainable.', '9 min'], ['Publishing', 'Approval workflows without admin leakage', 'Keep draft tooling private while public pages stay clean and cacheable.', '7 min'], ['Theme systems', 'Package-owned frontend rendering', 'Build reusable public surfaces without coupling them to Filament screens.', '11 min']] as [$label, $title, $copy, $time])
-                        <article
-                            class="{{ $carouselItemClass }} {{ $cardClass }}"
-                        >
-                            <span class="{{ $labelClass }}">
-                                {{ $label }}
-                            </span>
-                            <h3 class="{{ $cardTitleClass }}">{{ $title }}</h3>
-                            <p class="{{ $cardCopyClass }}">{{ $copy }}</p>
-                            <em
-                                class="mt-auto text-sm font-extrabold text-slate-600 not-italic"
-                            >
-                                {{ $time }}
-                            </em>
-                        </article>
-                    @endforeach
-                </div>
-            </section>
-
-            <section
-                class="my-10 grid gap-6 rounded-lg bg-slate-950 p-6 shadow-[0_18px_60px_rgb(15_23_42_/_0.18)] md:my-16 md:grid-cols-[minmax(0,1fr)_18rem] md:items-end md:p-10"
-            >
-                <div>
-                    <p class="text-xs font-extrabold tracking-[0.08em] text-teal-100 uppercase">Implementation toolkit</p>
-                    <h2
-                        class="mt-3 font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-tight font-extrabold text-white md:text-4xl"
-                    >
-                        Build faster with architectural blueprints.
-                    </h2>
-                    <p class="mt-4 text-base leading-7 text-slate-300">Turn the resource library into a practical operating surface: migration checklists, page model maps, QA plans, and launch evidence in one route.</p>
-                </div>
-                <a
-                    class="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#0f766e] px-5 font-extrabold text-white no-underline hover:bg-[#005c55]"
-                    href="/contact"
-                >
-                    Plan a rollout
-                </a>
             </section>
         @elseif ($pageName === 'Home, Buildings and Architecture')
             <article
@@ -830,7 +463,7 @@
                     @foreach ([['Author', 'Capell editorial'], ['Read time', '8 min'], ['Template', 'Single post']] as [$label, $value])
                         <span>
                             <strong
-                                class="widget text-xs font-extrabold tracking-[0.08em] text-[#0f766e] uppercase"
+                                class="block text-xs font-extrabold tracking-[0.08em] text-[#0f766e] uppercase"
                             >
                                 {{ $label }}
                             </strong>
@@ -846,9 +479,7 @@
                         <article
                             class="{{ $carouselItemClass }} {{ $cardClass }}"
                         >
-                            <span class="{{ $labelClass }}">
-                                Related widget
-                            </span>
+                            <span class="{{ $labelClass }}"> Related </span>
                             <h3 class="{{ $cardTitleClass }}">{{ $title }}</h3>
                             <p class="{{ $cardCopyClass }}">{{ $copy }}</p>
                         </article>

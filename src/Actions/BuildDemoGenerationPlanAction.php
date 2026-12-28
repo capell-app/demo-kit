@@ -10,6 +10,7 @@ use Capell\DemoKit\Data\DemoPagePlanData;
 use Capell\DemoKit\Data\DemoProfileData;
 use Capell\DemoKit\Data\DemoSiteGenerationPlanData;
 use Capell\DemoKit\Support\DemoContentPool;
+use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -177,7 +178,7 @@ final class BuildDemoGenerationPlanAction
             'Home, Buildings and Architecture',
             'Platform Architecture',
             'Implementation',
-            'Resources',
+            WorkspaceDemoPages::GOOD_TO_KNOW,
             'Integrations',
             'Locations',
             'Partners',
@@ -254,7 +255,7 @@ final class BuildDemoGenerationPlanAction
                 mediaCount: 0,
             ),
             new DemoPagePlanData(
-                name: $this->translatedName('Resources'),
+                name: $this->translatedName(WorkspaceDemoPages::GOOD_TO_KNOW),
                 mediaCount: 0,
             ),
             new DemoPagePlanData(

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\DemoKit\Support;
 
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Facades\CapellCore;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Models\WidgetAsset;
 use Illuminate\Support\Collection;
@@ -25,10 +26,23 @@ final class DemoPageContentAssetSections
             ->filter(fn (WidgetAsset $asset): bool => $this->belongsToPosition($asset, $page, $container, $occurrence))
             ->filter(fn (WidgetAsset $asset): bool => ($asset->meta['demo_kit_seed'] ?? false) === true)
             ->sortBy(fn (WidgetAsset $asset): int => (int) $asset->order)
-            ->map(fn (WidgetAsset $asset): array => $this->normalize($asset))
+            ->map(fn (WidgetAsset $asset): array => $this->normalize(is_array($asset->meta) ? $asset->meta : []))
             ->filter(fn (array $section): bool => $section !== [])
             ->values()
             ->all());
+    }
+
+    /**
+     * The sections of a page on a site that cannot store them, because no package brings a section type.
+     * With $evenWhereStored also on a site that can, where the page has none for the area that is drawn.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function withoutStorage(string $pageName, bool $evenWhereStored = false): array
+    {
+        $section = CapellCore::hasAsset('Section') && ! $evenWhereStored ? null : WorkspaceDemoPages::section($pageName);
+
+        return $section === null ? [] : [$this->normalize($section)];
     }
 
     private function belongsToPosition(WidgetAsset $asset, Pageable $page, string $container, int $occurrence): bool
@@ -40,11 +54,11 @@ final class DemoPageContentAssetSections
     }
 
     /**
+     * @param  array<array-key, mixed>  $meta
      * @return array<string, mixed>
      */
-    private function normalize(WidgetAsset $asset): array
+    private function normalize(array $meta): array
     {
-        $meta = is_array($asset->meta) ? $asset->meta : [];
         $variant = $this->stringValue($meta['variant'] ?? null);
         $title = $this->stringValue($meta['title'] ?? null);
 

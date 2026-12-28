@@ -42,6 +42,9 @@
                                 </li>
                             @endforeach
                         </ul>
+                        @foreach ($generationReview['kept'] ?? [] as $kept)
+                            <p>{{ $kept }}</p>
+                        @endforeach
                     @endif
                 </div>
             </x-filament::section>

@@ -390,9 +390,8 @@ it('uses standalone contact and footer layouts for demo pages', function (): voi
         ->and($integrationsPage->layout?->key)->toBe('footer-standard')
         ->and(Layout::query()->where('key', 'contact-standalone')->exists())->toBeTrue()
         ->and(Layout::query()->where('key', 'footer-standard')->exists())->toBeTrue()
-        ->and(demoCreatorBottomBannerWidgets($contactPage))->toBe([
-            ['widget_key' => 'page-bottom-banner'],
-        ])
+        // The page ends with the form that people came for, not with a banner about reusable layouts.
+        ->and($contactPage->layout?->widgets)->toBe(['breadcrumbs', 'demo-page-content', 'contact-form'])
         ->and(Widget::query()->where('key', 'page-bottom-banner')->where('component', 'capell.widget.default')->exists())->toBeTrue()
         ->and(Widget::query()->where('key', 'page-bottom-banner')->value('meta'))->toMatchArray([
             'container' => 'full',
@@ -406,13 +405,15 @@ it('uses standalone contact and footer layouts for demo pages', function (): voi
 
     $form = Form::query()->where('site_id', $site->getKey())->where('handle', 'contact')->firstOrFail();
 
-    expect(collect($form->schema)->firstWhere('key', 'email'))->toMatchArray([
-        'key' => 'email',
-        'label' => 'Email address',
-        'type' => 'email',
-        'required' => true,
-        'validation_rules' => ['email'],
-    ]);
+    // Catches: what visitors of a demo write being sent to an address that is not its owner's.
+    expect(data_get($form->settings, 'notification_email'))->toBeNull()
+        ->and(collect($form->schema)->firstWhere('key', 'email'))->toMatchArray([
+            'key' => 'email',
+            'label' => 'Email address',
+            'type' => 'email',
+            'required' => true,
+            'validation_rules' => ['email'],
+        ]);
 });
 
 it('preserves authored contact forms when creating demo contact pages', function (string $emailLabel): void {
@@ -481,7 +482,8 @@ it('skips contact form integration when form builder is not installed', function
 
     expect($contactPage->layout?->key)->toBe('contact-standalone')
         ->and(Form::query()->where('site_id', $site->getKey())->where('handle', 'contact')->exists())->toBeFalse()
-        ->and(Widget::query()->where('key', 'contact-form')->exists())->toBeFalse();
+        ->and(Widget::query()->where('key', 'contact-form')->exists())->toBeFalse()
+        ->and($contactPage->layout?->widgets)->toBe(['breadcrumbs', 'demo-page-content']);
 
     CapellCore::forcePackageInstalled('capell-app/form-builder');
 });

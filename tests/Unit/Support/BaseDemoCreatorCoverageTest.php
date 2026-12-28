@@ -15,6 +15,7 @@ use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeEnum;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Support\CapellLayoutBuilderManager;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
 use Capell\Navigation\Providers\NavigationServiceProvider;
 use Illuminate\Database\Eloquent\Collection;
@@ -66,7 +67,7 @@ it('creates demo page layouts for named, footer, contact, and unknown pages', fu
         ->and($footer?->key)->toBe('footer-standard')
         ->and($footer?->widgets)->toBe(['breadcrumbs', 'demo-page-content'])
         ->and($contact?->key)->toBe('contact-standalone')
-        ->and($contact?->widgets)->toBe(['breadcrumbs', 'demo-page-content', 'page-bottom-banner'])
+        ->and($contact?->widgets)->toBe(['breadcrumbs', 'demo-page-content'])
         ->and($unknown)->toBeNull()
         ->and(baseDemoCreatorPageContentMeta()['page_content'] ?? null)->toBe(['content']);
 });
@@ -95,7 +96,7 @@ it('creates missing default widget types while building demo page layouts', func
 
     $layout = $creator->layoutFor('Contact');
 
-    expect($layout?->widgets)->toBe(['breadcrumbs', 'demo-page-content', 'page-bottom-banner'])
+    expect($layout?->widgets)->toBe(['breadcrumbs', 'demo-page-content'])
         ->and(Blueprint::query()
             ->where('type', LayoutTypeEnum::Widget->value)
             ->where('key', WidgetTypeEnum::Default->value)
@@ -204,6 +205,8 @@ it('refreshes demo pages and links related sites through the creator workflow', 
         ->site($site)
         ->withTranslations($english, ['title' => 'Old contact title'])
         ->create(['name' => 'Contact', 'visible_from' => null]);
+    // The demo made this page and nobody has changed it since.
+    InstalledRecord::record($page);
 
     $creator->setupSite($site, new Collection([$english, $french]));
 

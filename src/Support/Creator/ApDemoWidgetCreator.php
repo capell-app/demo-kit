@@ -305,7 +305,6 @@ abstract class ApDemoWidgetCreator extends HomepageDemoWidgetCreator
                 'component' => WidgetComponentEnum::ApImageGallery,
                 'layout' => 'grid',
                 'columns' => 3,
-                'lightbox' => true,
                 'margin' => ['none'],
             ],
         ])->save();

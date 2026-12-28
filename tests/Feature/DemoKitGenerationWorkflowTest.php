@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\DemoPackageAction;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\DemoKit\Actions\BuildDemoGenerationReviewAction;
@@ -23,6 +24,7 @@ use Capell\DemoKit\Providers\DemoKitServiceProvider;
 use Capell\DemoKit\Tests\Fixtures\Commands\TrackingDemoCommand;
 use Capell\DemoKit\Tests\Fixtures\GeneratedHomepage;
 use Capell\DemoKit\Tests\Fixtures\GlobalDemoKitActor;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
 use Filament\Panel;
@@ -213,6 +215,27 @@ it('runs the demo command and persists the completed state with created-content 
         ->and($run->created_content)->toHaveCount(1)
         ->and($run->created_content[0]['name'])->toBe('Queue Site')
         ->and(TrackingDemoCommand::$executionOrder)->toBe(['test:queued-example-site-data']);
+});
+
+it('shows on the admin page what a run left as it was', function (): void {
+    $actor = demoKitGenerationActor();
+    test()->actingAs($actor);
+    $page = Page::factory()->create(['name' => 'Our own page']);
+    CapellCore::getPackage(DemoKitServiceProvider::$packageName)->demoCommand = 'test:demo-that-keeps';
+    Artisan::command('test:demo-that-keeps {--force}', function () use ($page): void {
+        KeptRecords::during(static fn () => KeptRecords::note($page));
+    });
+    $run = DemoKitGenerationRun::query()->create(['status' => DemoKitGenerationRun::STATUS_QUEUED, 'parameters' => [], 'review' => ['counts' => []]]);
+
+    new RunDemoKitGenerationJob(demoKitGenerationRunId($run))->handle();
+
+    $panel = Panel::make()->id('admin')->path('admin')->default();
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+    Filament::bootCurrentPanel();
+    Filament::setServingStatus();
+
+    Livewire::test(DemoKitPage::class)->assertSee('Left 1 page as it is')->assertSee('Our own page');
 });
 
 it('keeps generation retryable after a transient exception', function (): void {

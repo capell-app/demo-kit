@@ -14,6 +14,13 @@
     'cardCopyClass',
 ])
 
+@php
+    $buttonClass = 'inline-flex min-h-12 items-center justify-center justify-self-start rounded-lg border border-slate-200 bg-slate-950 px-5 font-extrabold text-white no-underline hover:bg-[#0f766e] dark:border-white/20';
+    // On a phone the prices stand under each other: nobody should have to swipe to find one.
+    $gridClass = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]';
+    $itemClass = 'min-w-0';
+@endphp
+
 @foreach ($sections as $section)
     @php
         $layout = $section['layout'] ?? $section['variant'];
@@ -61,12 +68,12 @@
                         class="border border-slate-200 bg-white p-5 md:border-y-0 md:border-l-0 md:p-6"
                     >
                         <strong
-                            class="widget font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e] md:text-4xl"
+                            class="block font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e] md:text-4xl"
                         >
                             {{ $metric['value'] }}
                         </strong>
                         <span
-                            class="widget mt-2 text-sm font-bold text-slate-600"
+                            class="block mt-2 text-sm font-bold text-slate-600"
                         >
                             {{ $metric['label'] }}
                         </span>
@@ -116,14 +123,10 @@
                 <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
             </div>
 
-            <div class="capell-demo-pricing-grid {{ $carouselClass }}">
+            <div class="capell-demo-pricing-grid {{ $gridClass }}">
                 @foreach ($items as $item)
-                    <article
-                        @class([$carouselItemClass, $cardClass, 'min-h-72', 'border-[#0f766e] bg-teal-50 shadow-[0_18px_48px_rgb(0_92_85_/_0.12)]' => $loop->iteration === 2])
-                    >
-                        <span
-                            class="{{ $loop->iteration === 2 ? 'text-xs font-black tracking-normal text-green-700 uppercase' : $labelClass }}"
-                        >
+                    <article class="{{ $itemClass }} {{ $cardClass }}">
+                        <span class="{{ $labelClass }}">
                             {{ $item['label'] }}
                         </span>
                         <h3
@@ -155,6 +158,15 @@
                     @endforeach
                 </div>
             @endif
+
+            @if (($cta['label'] ?? '') !== '' && ($cta['href'] ?? '') !== '')
+                <a
+                    class="{{ $buttonClass }}"
+                    href="{{ $cta['href'] }}"
+                >
+                    {{ $cta['label'] }}
+                </a>
+            @endif
         </section>
     @elseif ($layout === 'resources-library')
         <section
@@ -184,11 +196,11 @@
                     </div>
                     <aside class="border-l-4 border-[#0f766e] bg-teal-50 p-4">
                         <strong
-                            class="widget font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e]"
+                            class="block font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e]"
                         >
                             18 min
                         </strong>
-                        <span class="widget mt-2 font-bold text-slate-600">
+                        <span class="block mt-2 font-bold text-slate-600">
                             Architecture
                         </span>
                     </aside>
@@ -256,6 +268,15 @@
                     </details>
                 @endforeach
             </div>
+
+            @if (($cta['label'] ?? '') !== '' && ($cta['href'] ?? '') !== '')
+                <a
+                    class="{{ $buttonClass }}"
+                    href="{{ $cta['href'] }}"
+                >
+                    {{ $cta['label'] }}
+                </a>
+            @endif
         </section>
     @elseif ($layout === 'contact-routing')
         <section
@@ -276,7 +297,7 @@
                 </p>
                 @if (($cta['label'] ?? '') !== '' && ($cta['href'] ?? '') !== '')
                     <a
-                        class="inline-flex min-h-12 items-center justify-center justify-self-start rounded-lg border border-slate-200 bg-slate-950 px-5 font-extrabold text-white no-underline hover:bg-[#0f766e]"
+                        class="{{ $buttonClass }}"
                         href="{{ $cta['href'] }}"
                     >
                         {{ $cta['label'] }}
@@ -292,31 +313,23 @@
                         <span class="{{ $labelClass }}">
                             {{ $item['label'] }}
                         </span>
-                        <h3 class="{{ $cardTitleClass }}">
-                            {{ $item['title'] }}
+                        <h3
+                            class="{{ $cardTitleClass }} [overflow-wrap:anywhere]"
+                        >
+                            @if (($item['href'] ?? '') !== '')
+                                <a
+                                    class="text-inherit underline underline-offset-4"
+                                    href="{{ $item['href'] }}"
+                                    >{{ $item['title'] }}</a
+                                >
+                            @else
+                                {{ $item['title'] }}
+                            @endif
                         </h3>
                         <p class="{{ $cardCopyClass }}">{{ $item['copy'] }}</p>
                     </article>
                 @endforeach
             </div>
-        </section>
-
-        <section
-            class="grid gap-4 border-y border-slate-200 bg-white py-5 md:grid-cols-3 md:gap-0 md:py-0"
-            aria-label="Contact expectations"
-        >
-            @foreach ([['Response', 'Within 4 business hours'], ['Location', 'London, UK and remote-first'], ['Handover', 'Directly routed to the right team']] as [$label, $value])
-                <div
-                    class="border-slate-200 px-5 md:border-l md:px-6 md:py-5 md:first:border-l-0"
-                >
-                    <span class="{{ $labelClass }}">{{ $label }}</span>
-                    <strong
-                        class="widget mt-1 text-base font-extrabold text-slate-950"
-                    >
-                        {{ $value }}
-                    </strong>
-                </div>
-            @endforeach
         </section>
     @elseif ($layout === 'case-study')
         <section

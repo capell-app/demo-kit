@@ -20,6 +20,7 @@ return [
     'label' => 'Label',
     'metric' => 'Metric',
     'metrics' => 'Metrics',
+    'note' => 'Small note',
     'number' => 'Number',
     'primary_label' => 'Primary label',
     'primary_url' => 'Primary URL',

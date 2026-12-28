@@ -119,7 +119,7 @@ it('reserves special pages first when page counts are small', function (): void 
     expect(demoPlanPageNames($plan->sites[0]->pages))->toBe([
         'Contact',
         'Pricing',
-        'Resources',
+        'Good to know',
     ]);
 });
 
@@ -137,7 +137,7 @@ it('does not duplicate reserved footer page names in generated fallback pages', 
         ->toMatchArray([
             'Contact' => 1,
             'Pricing' => 1,
-            'Resources' => 1,
+            'Good to know' => 1,
             'Integrations' => 1,
             'Locations' => 1,
             'Partners' => 1,

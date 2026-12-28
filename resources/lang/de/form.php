@@ -20,6 +20,7 @@ return [
     'label' => 'Bezeichnung',
     'metric' => 'Kennzahl',
     'metrics' => 'Kennzahlen',
+    'note' => 'Kleiner Hinweis',
     'number' => 'Zahl',
     'primary_label' => 'Primäre Bezeichnung',
     'primary_url' => 'Primäre URL',

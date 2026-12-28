@@ -8,9 +8,12 @@ use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Language;
 use Capell\LayoutBuilder\Enums\WidgetComponentEnum;
 use Capell\LayoutBuilder\Models\Widget;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -63,22 +66,29 @@ final class CreateKitchenSinkSourceWidgetsAction
         ];
 
         foreach ($sources as $key => $source) {
-            /** @var Widget $widget */
-            $widget = Widget::query()->updateOrCreate(
-                ['key' => $key],
-                ['name' => $source['name'], 'blueprint_id' => $type->getKey(), 'meta' => $source['meta'], 'is_livewire' => $source['livewire'], 'status' => true],
-            );
+            $widget = Widget::query()->firstOrNew(['key' => $key]);
 
-            foreach ($languages as $language) {
-                $widget->translations()->updateOrCreate(
-                    ['language_id' => $language->getKey()],
-                    ['title' => $source['name'], 'content' => '<p>Purpose-built Kitchen Sink fixture content for layout, media, and runtime stress testing.</p>'],
-                );
+            if (! InstalledRecord::mayWrite($widget)) {
+                continue;
             }
 
-            if (is_string($source['image'])) {
-                $this->ensureDemoMedia($widget, $source['image']);
-            }
+            // As one step: a section that stopped halfway would count as changed for good.
+            DB::transaction(function () use ($widget, $source, $type, $languages): void {
+                $widget->forceFill(['name' => $source['name'], 'blueprint_id' => $type->getKey(), 'meta' => $source['meta'], 'is_livewire' => $source['livewire'], 'status' => true])->save();
+
+                foreach ($languages as $language) {
+                    $widget->translations()->updateOrCreate(
+                        ['language_id' => $language->getKey()],
+                        ['title' => $source['name'], 'content' => '<p>Purpose-built Kitchen Sink fixture content for layout, media, and runtime stress testing.</p>'],
+                    );
+                }
+
+                if (is_string($source['image'])) {
+                    $this->ensureDemoMedia($widget, $source['image']);
+                }
+
+                SampleWidget::record($widget);
+            });
         }
     }
 

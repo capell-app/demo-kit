@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\PageTree\CheckPageTreeAction;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Enums\ContainerWidthEnum;
 use Capell\Core\Enums\MediaCollectionEnum;
@@ -31,6 +32,7 @@ use Capell\LayoutBuilder\Filament\Resources\Widgets\Pages\EditWidget;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Models\WidgetAsset;
 use Capell\LayoutBuilder\Support\LayoutBuilderAdminRegistrar;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Capell\Navigation\Providers\NavigationServiceProvider;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Http\Request;
@@ -124,6 +126,10 @@ it('installs the kitchen sink demo page idempotently', function (): void {
             ->where('language_id', $secondPage->pageUrl?->language_id)
             ->exists())->toBeTrue();
 
+    // Catches: the Add widget window offering 130 kitchen sink widgets for every other page.
+    $wronglyRecorded = Widget::query()->get()->filter(static fn (Widget $widget): bool => SampleWidget::is($widget) !== str_starts_with($widget->key, 'kitchen-sink-'));
+    expect($wronglyRecorded->pluck('key')->all())->toBe([]);
+
     $secondPage->children->each(function (Page $childPage): void {
         expect($childPage->getMedia(MediaCollectionEnum::Image->value))->not->toBeEmpty($childPage->name);
     });
@@ -180,7 +186,7 @@ it('installs the kitchen sink demo page on the services demo site when available
         ->language($german)
         ->default()
         ->withTranslations(collect([$german]))
-        ->create(['name' => 'Capell Ruby']);
+        ->create(['name' => 'Example Site']);
 
     $services = Site::factory()
         ->language($english)
@@ -244,6 +250,7 @@ it('promotes legacy nested kitchen sink installs to the showcase url', function 
         ],
     ], $site, collect([$language]));
     SetupPageUrlsAction::run($legacyPage);
+    $child = Page::factory()->parent($legacyPage)->createOne();
 
     $page = InstallKitchenSinkDemoPageAction::run($site)->loadMissing(['children', 'pageUrl']);
 
@@ -251,7 +258,9 @@ it('promotes legacy nested kitchen sink installs to the showcase url', function 
         ->and($page->name)->toBe('Kitchen Sink Demo Page')
         ->and($page->parent_id)->toBeNull()
         ->and($page->pageUrl?->url)->toBe('/kitchen-sink-showcase')
-        ->and($page->children)->toHaveCount(kitchenSinkExpectedContextPageCount())
+        ->and($page->children)->toHaveCount(kitchenSinkExpectedContextPageCount() + 1)
+        ->and($child->refresh()->parent_id)->toBe($page->getKey())
+        ->and(CheckPageTreeAction::run()->isSound())->toBeTrue()
         ->and(Page::query()->whereKey($legacyPage->getKey())->exists())->toBeFalse()
         ->and(PageUrl::query()->where('url', '/kitchen-sink-showcase/kitchen-sink-demo')->exists())->toBeFalse()
         ->and(PageUrl::query()->withTrashed()->where('url', '/kitchen-sink-showcase/kitchen-sink-demo')->whereNotNull('deleted_at')->exists())->toBeTrue();

@@ -1,0 +1,58 @@
+{
+    "assets": [
+        {
+            "id": "demo-kit/homepage/room",
+            "file": "resources/dist/images/room-a17879f07c57.webp",
+            "role": "section",
+            "width": 1200,
+            "height": 800,
+            "sha256": "a17879f07c57ae9c2761c92bfcca79b67915dd8a58c08d3fc49128903e26e2ef",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Chairs_in_a_meeting_room_(Unsplash).jpg",
+                "maker": "Breather",
+                "subject": "White chairs round a wooden table by a window",
+                "retrievedAt": "2026-12-24",
+                "takenAt": "2015-01-28"
+            }
+        },
+        {
+            "id": "demo-kit/homepage/desk",
+            "file": "resources/dist/images/desk-6acadb32a49b.webp",
+            "role": "section",
+            "width": 1200,
+            "height": 800,
+            "sha256": "6acadb32a49b9e12b9d9ffc67e18885219bacad3cc006ba9cbd48123bd205f8e",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Person_writing_on_brown_wooden_table_near_white_ceramic_mug.jpg",
+                "maker": "Unseen Studio",
+                "subject": "A person writing on loose papers at a wooden table beside a mug",
+                "retrievedAt": "2026-12-24",
+                "takenAt": "2015-06-11"
+            }
+        },
+        {
+            "id": "demo-kit/homepage/lounge",
+            "file": "resources/dist/images/lounge-a3b5838259fe.webp",
+            "role": "section",
+            "width": 1200,
+            "height": 800,
+            "sha256": "a3b5838259fe12eabc8361dc426c3bed602db3ed3f1fd5cc5b9d3a7c328a38a9",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Bookshelf_and_blue_couch_(Unsplash).jpg",
+                "maker": "Ben Garratt",
+                "subject": "A bright room with bookshelves, a blue sofa and armchairs",
+                "retrievedAt": "2026-12-24",
+                "takenAt": "2016-09-09"
+            }
+        }
+    ]
+}

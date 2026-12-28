@@ -42,6 +42,8 @@ final class HomepageSectionWidgetConfigurator extends DefaultWidgetConfigurator
                     ->label(__('capell-demo-kit::form.action_label')),
                 TextInput::make('meta.content.action_url')
                     ->label(__('capell-demo-kit::form.action_url')),
+                TextInput::make('meta.content.note')
+                    ->label(__('capell-demo-kit::form.note')),
                 Repeater::make('meta.content.metrics')
                     ->label(__('capell-demo-kit::form.metrics'))
                     ->schema([

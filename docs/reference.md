@@ -82,6 +82,7 @@ Demo Kit is an **Available** Capell package in the **Capell Essentials** product
 - `ResolveKitchenSinkInstalledWidgetSourceKeysAction`
 - `RestoreDemoKitScreenshotFixtureAction`
 - `SyncKitchenSinkPageAssetsAction`
+- `WriteDemoPageAction`
 
 ### Data objects
 

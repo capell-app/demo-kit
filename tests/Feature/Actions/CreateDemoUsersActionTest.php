@@ -2,7 +2,16 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\AssignPermissionsToRole;
+use Capell\Admin\Actions\EnsureCapellPermissionsAction;
+use Capell\Admin\Actions\SeedDefaultRolesAction;
+use Capell\Admin\Enums\PageEnum;
+use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\DemoKit\Actions\CreateDemoUsersAction;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +52,47 @@ it('assigns panel access to the demo editor', function (): void {
     expect(Role::query()->where('name', 'panel_user')->exists())->toBeTrue()
         ->and(userHasRole($editor, 'editor'))->toBeTrue()
         ->and(userHasRole($editor, 'panel_user'))->toBeTrue();
+});
+
+it('lets the demo editor sign in and open the pages of the demo site', function (bool $madeEarlier): void {
+    // As an install comes: Shield hands out no sign-in role, and site teams are off.
+    config()->set('filament-shield.panel_user', ['enabled' => false, 'name' => 'panel_user']);
+    AssignPermissionsToRole::run(resources: ResourceEnum::cases(), pages: PageEnum::cases());
+    EnsureCapellPermissionsAction::run();
+    SeedDefaultRolesAction::run();
+    $site = Site::factory()->withTranslations()->createOne();
+    SiteDomain::factory()->site($site)->default()->createOne();
+    $page = Page::factory()->site($site)->withTranslations()->createOne(['name' => 'Opening hours']);
+
+    if ($madeEarlier) {
+        // An earlier demo stored the editor's role without its site, and no sign-in role.
+        User::factory()->createOne(['email' => 'editor@example.com'])->assignGlobalRole('editor');
+    }
+
+    CreateDemoUsersAction::run($site);
+
+    $editor = User::query()->where('email', 'editor@example.com')->firstOrFail();
+    expect($editor->getAllAssignedSiteIds()->all())->toBe([$site->getKey()]);
+
+    $this->actingAs($editor)->get(PageResource::getUrl('index', panel: 'admin'))->assertOk()->assertSee('Opening hours');
+    $this->get(PageResource::getUrl('edit', ['record' => $page], panel: 'admin'))->assertOk();
+})->with(['a new demo' => [false], 'a demo made by an earlier release' => [true]]);
+
+it("gives the demo people Capell roles inside an application's own panel and leaves its roles alone", function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    $site = Site::factory()->create();
+    $tables = static fn (): array => array_map(static fn (string $table): int => DB::table($table)->count(), ['roles', 'permissions', 'model_has_roles', 'model_has_permissions', 'role_has_permissions']);
+    $before = $tables();
+
+    CreateDemoUsersAction::run($site);
+
+    $access = resolve(UserAccess::class);
+    $admin = User::query()->where('email', 'demo@example.com')->firstOrFail();
+    $editor = User::query()->where('email', 'editor@example.com')->firstOrFail();
+    expect($access->isGlobalAdministrator($admin))->toBeTrue()
+        ->and($access->isGlobalAdministrator($editor))->toBeFalse()
+        ->and($access->assignedSiteIds($editor, acrossAllSites: true)->all())->toBe([$site->getKey()])
+        ->and($tables())->toBe($before);
 });
 
 // Exercise the release configuration explicitly; Testbench also supports hosts without teams.

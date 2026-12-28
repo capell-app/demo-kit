@@ -26,6 +26,7 @@ use Capell\DemoKit\Data\DemoSiteGenerationPlanData;
 use Capell\DemoKit\LayoutBuilder\Actions\CreateLayoutBuilderDemoSiteAction;
 use Capell\DemoKit\LayoutBuilder\Data\DemoSitePlanData;
 use Capell\DemoKit\Support\Creator\DemoCreator;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\User;
@@ -124,8 +125,10 @@ class AdminDemoCommand extends Command
             $this->line('Adding demo languages');
             CreateDemoLanguagesAction::run($plan->languageCodes);
 
-            $this->createDemoSites($plan, $siteUrl, $pageCreator, $user);
-            $this->ensureDemoSitesSupportAllLanguages($plan);
+            $kept = KeptRecords::during(function () use ($plan, $siteUrl, $pageCreator, $user): void {
+                $this->createDemoSites($plan, $siteUrl, $pageCreator, $user);
+                $this->ensureDemoSitesSupportAllLanguages($plan);
+            });
 
             $this->line('Setting up related sites');
             $this->demoCreator->setupRelatedSites();
@@ -145,6 +148,10 @@ class AdminDemoCommand extends Command
 
         $this->newLine();
         $this->info('Demo data inserted successfully');
+
+        foreach ($kept->lines() as $line) {
+            $this->line($line);
+        }
 
         return Command::SUCCESS;
     }

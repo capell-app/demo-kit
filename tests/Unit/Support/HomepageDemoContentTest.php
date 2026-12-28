@@ -2,23 +2,49 @@
 
 declare(strict_types=1);
 
+use Capell\DemoKit\Data\DemoProfileData;
 use Capell\DemoKit\Support\HomepageDemoContent;
+use Capell\DemoKit\Support\HomepageDemoImages;
 use Capell\LayoutBuilder\Models\Widget;
 
 require_once __DIR__ . '/../../Support/HomepageRender.php';
 
-it('ships concise homepage hero proof points', function (): void {
-    $content = HomepageDemoContent::forWidget('capell-home-hero-command-center');
+it('fills the home page with the words of a small organisation and none about the demo', function (): void {
+    // Catches: "38 packages installed" and "not placeholder widgets" on the first page somebody trying Capell sees.
+    $words = [];
 
-    expect($content['heading'] ?? null)->toBe('Build Laravel CMS sites without losing control')
-        ->and($content['copy'] ?? null)->toBe('Model content, compose layouts, install packages, preview releases, and ship cached public pages from one Laravel-native system.')
-        ->and($content['highlights'] ?? null)->toBe([
-            'Typed page trees',
-            'Editor-owned layouts',
-            'Package-safe widgets',
-            'Static cache checks',
-        ]);
+    foreach (DemoProfileData::default()->showcaseWidgetOrder as $key) {
+        $content = HomepageDemoContent::forWidget($key);
+        expect($content)->not->toBeEmpty();
+        array_walk_recursive($content, function (mixed $value) use (&$words): void {
+            if (is_string($value) && ! str_starts_with($value, '/')) {
+                $words[] = $value;
+            }
+        });
+    }
 
+    expect($words)->not->toBeEmpty();
+
+    foreach ($words as $word) {
+        expect($word)->not->toMatch('/\b(capell|laravel|cms|packages?|widgets?|layouts?|demo|cache|install\w*|extensions?)\b/i');
+    }
+});
+
+it('says once, in the last section, that this is a sample site and where to change it', function (): void {
+    $key = 'capell-home-final-cta';
+    $note = HomepageDemoContent::forWidget($key)['note'] ?? null;
+    throw_unless(is_string($note), RuntimeException::class, 'The last section has no note.');
+    expect($note)->toContain('sample site');
+
+    $new = renderHomepageWidget(new Widget(['key' => $key, 'meta' => ['content' => HomepageDemoContent::forWidget($key)]]));
+    // Catches: the line showing up on a page whose owner wrote its words before the line existed.
+    $older = renderHomepageWidget(new Widget(['key' => $key, 'meta' => ['content' => ['heading' => 'Our own heading']]]));
+
+    expect($new)->toContain(e($note))
+        ->and($older)->toContain('Our own heading')->not->toContain('sample site');
+});
+
+it('puts the edited list of the opening section in place of the sample list', function (): void {
     $merged = HomepageDemoContent::mergeForWidget('capell-home-hero-command-center', [
         'highlights' => ['Custom proof point'],
     ]);
@@ -36,7 +62,7 @@ it('renders edited hero proof points as a semantic list without default copy or 
     expect(domQueryCount($html, '//ul/li[normalize-space(.)="An editor-owned proof point"]'))->toBe(1)
         ->and(domQueryCount($html, '//ul/li[normalize-space(.)="<script>untrusted()</script>"]'))->toBe(1)
         ->and(domQueryCount($html, '//li/script'))->toBe(0)
-        ->and($html)->not->toContain('Typed page trees');
+        ->and($html)->not->toContain('Step-free entrance');
 
     $empty = renderHomepageWidget(new Widget([
         'key' => 'capell-home-hero-command-center',
@@ -77,4 +103,12 @@ it('keeps hero proof points token driven and above decorative layers', function 
         ->and($borderFallbackCount)->toBe(2)
         ->and($backgroundFallbackCount)->toBe(2)
         ->and($textFallbackCount)->toBe(2);
+});
+
+it('puts a dot for each photograph in the strip below it before the slider starts', function (): void {
+    // Catches: an empty row under the photograph, for as long as the slider's script has not run.
+    $html = renderHomepageWidget(new Widget(['key' => 'capell-home-hero-command-center', 'meta' => []]));
+
+    expect(domQueryCount($html, '//*[contains(@class, "swiper-pagination")]/span[contains(@class, "swiper-pagination-bullet")]'))
+        ->toBe(count(HomepageDemoImages::heroSlides()));
 });

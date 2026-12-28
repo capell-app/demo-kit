@@ -19,18 +19,31 @@ class DummyContentGeneratorAction
     use AsFake;
     use AsObject;
 
+    /** @var array<string, string> */
+    private const array SAMPLES = [
+        'en' => 'Capell demo content is written to exercise real publishing surfaces: reusable sections, structured summaries, layout widgets, and editorial workflows. It gives teams practical copy that can be reviewed without relying on placeholder filler.',
+        'fr' => 'Le contenu de démonstration Capell présente des surfaces de publication réelles: sections réutilisables, résumés structurés, éléments de mise en page et flux éditoriaux. Il donne aux équipes un texte utile à examiner sans texte de remplissage.',
+        'de' => 'Capell-Demoinhalte zeigen reale Veröffentlichungsbereiche: wiederverwendbare Abschnitte, strukturierte Zusammenfassungen, Layout-Widgete und redaktionelle Abläufe. Teams erhalten prüfbare Inhalte ohne Platzhaltertext.',
+        'it' => 'I contenuti demo di Capell mostrano superfici editoriali reali: sezioni riutilizzabili, riepiloghi strutturati, widgeti di layout e flussi di lavoro redazionali. Offrono testo utile da verificare senza contenuti segnaposto.',
+        'es' => 'El contenido demo de Capell muestra superficies de publicación reales: secciones reutilizables, resúmenes estructurados, widgetos de diseño y flujos editoriales. Ofrece texto práctico para revisar sin contenido de relleno.',
+        'ar' => 'يعرض محتوى كابيل التجريبي مسارات نشر حقيقية: أقسام قابلة لإعادة الاستخدام، ملخصات منظمة، ودجات تخطيط، وسير عمل تحريرية. يمنح الفرق نصا عمليا للمراجعة مع تغطية اتجاه الكتابة من اليمين إلى اليسار.',
+    ];
+
+    /** Whether this action wrote the text: the first sentences of a sample, with one word in bold. */
+    public static function wrote(string $content): bool
+    {
+        $text = str($content)->replace(['<strong>', '</strong>'], '')->squish()->toString();
+
+        if (preg_match('#^<p>([^<]+[.!?])</p>$#u', $text, $matches) !== 1) {
+            return false;
+        }
+
+        return array_any(self::SAMPLES, static fn (string $sample): bool => str_starts_with($sample . ' ', $matches[1] . ' '));
+    }
+
     public function handle(string $languageCode = 'en'): string
     {
-        $samples = [
-            'en' => 'Capell demo content is written to exercise real publishing surfaces: reusable sections, structured summaries, layout widgets, and editorial workflows. It gives teams practical copy that can be reviewed without relying on placeholder filler.',
-            'fr' => 'Le contenu de démonstration Capell présente des surfaces de publication réelles: sections réutilisables, résumés structurés, éléments de mise en page et flux éditoriaux. Il donne aux équipes un texte utile à examiner sans texte de remplissage.',
-            'de' => 'Capell-Demoinhalte zeigen reale Veröffentlichungsbereiche: wiederverwendbare Abschnitte, strukturierte Zusammenfassungen, Layout-Widgete und redaktionelle Abläufe. Teams erhalten prüfbare Inhalte ohne Platzhaltertext.',
-            'it' => 'I contenuti demo di Capell mostrano superfici editoriali reali: sezioni riutilizzabili, riepiloghi strutturati, widgeti di layout e flussi di lavoro redazionali. Offrono testo utile da verificare senza contenuti segnaposto.',
-            'es' => 'El contenido demo de Capell muestra superficies de publicación reales: secciones reutilizables, resúmenes estructurados, widgetos de diseño y flujos editoriales. Ofrece texto práctico para revisar sin contenido de relleno.',
-            'ar' => 'يعرض محتوى كابيل التجريبي مسارات نشر حقيقية: أقسام قابلة لإعادة الاستخدام، ملخصات منظمة، ودجات تخطيط، وسير عمل تحريرية. يمنح الفرق نصا عمليا للمراجعة مع تغطية اتجاه الكتابة من اليمين إلى اليسار.',
-        ];
-
-        $base = $samples[$languageCode] ?? $samples['en'];
+        $base = self::SAMPLES[$languageCode] ?? self::SAMPLES['en'];
 
         // Work with plain text sentences so we can return a variable-length
         // paragraph without breaking HTML.

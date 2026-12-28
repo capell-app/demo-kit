@@ -15,6 +15,8 @@ use Capell\DemoKit\Support\Showcase\FoundationShowcasePageWriter;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeEnum;
 use Capell\LayoutBuilder\Models\Widget;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -177,19 +179,22 @@ final class CreateFoundationShowcaseBookingAction
             return null;
         }
 
-        return Widget::query()->updateOrCreate(
-            ['key' => self::WidgetKey],
-            [
-                'name' => 'Guided walk booking form',
-                'blueprint_id' => $widgetType->getKey(),
+        $widget = Widget::query()->firstOrNew(['key' => self::WidgetKey]);
+
+        if (! InstalledRecord::mayWrite($widget)) {
+            return $widget;
+        }
+
+        return SampleWidget::record($widget->forceFill([
+            'name' => 'Guided walk booking form',
+            'blueprint_id' => $widgetType->getKey(),
+            'component' => 'capell-form-builder::widget.form',
+            'is_livewire' => true,
+            'meta' => [
                 'component' => 'capell-form-builder::widget.form',
-                'is_livewire' => true,
-                'meta' => [
-                    'component' => 'capell-form-builder::widget.form',
-                    'form_handle' => self::FormHandle,
-                ],
-                'status' => true,
+                'form_handle' => self::FormHandle,
             ],
-        );
+            'status' => true,
+        ]));
     }
 }

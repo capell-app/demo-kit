@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Support\Creator;
 
+use Capell\Core\Actions\CreateSiteAction;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\PageCreatable;
@@ -15,10 +16,14 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\DemoKit\Actions\DummyContentGeneratorAction;
+use Capell\DemoKit\Actions\WriteDemoPageAction;
 use Capell\DemoKit\Support\DemoContentPool;
+use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Models\Widget;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
@@ -66,7 +71,8 @@ class DemoCreator extends ApDemoWidgetCreator
             ->whereKey($site->languages->modelKeys())
             ->get();
 
-        $title = ctype_digit($site->name[0]) ? $site->name : Str::title($site->name);
+        // A name with a capital in it is written as its owner writes it.
+        $title = Str::lower($site->name) === $site->name ? Str::title($site->name) : $site->name;
         $defaultLanguage = $languages->first(fn (Language $language): bool => $language->default)
             ?? $languages->first();
         $defaultSiteMeta = $this->localizedSiteMeta(
@@ -74,49 +80,37 @@ class DemoCreator extends ApDemoWidgetCreator
             $title,
         );
 
-        $meta = [
+        // The words of a site are its owner's: only what the site does not have yet is filled in.
+        $site->update(['meta' => ($site->meta ?? []) + [
             'brand_color' => null,
             'contact_page_id' => null,
             'favicon' => null,
             'icon' => null,
             'meta_schema' => [],
             'twitter' => null,
-            ...($site->meta ?? []),
-        ];
-
-        $meta['business_name'] = $defaultSiteMeta['business_name'];
-        $meta['email'] = config('mail.from.address');
-        $meta['phone'] = $defaultSiteMeta['phone'];
-        $meta['footer_content'] = $defaultSiteMeta['footer_content'];
-        $meta['social_links'] = [
-            [
-                'type' => 'facebook',
-                'url' => 'https://facebook.com',
-                'icon' => 'fab-square-facebook',
-                'title' => null,
-            ],
-            [
-                'type' => 'twitter',
-                'url' => 'https://twitter.com',
-                'icon' => 'fab-square-x-twitter',
-                'title' => null,
-            ],
-            [
-                'type' => 'instagram',
-                'url' => 'https://instagram.com',
-                'icon' => 'fab-square-instagram',
-                'title' => null,
-            ],
-        ];
-
-        $site->update(['meta' => $meta]);
+            'business_name' => $defaultSiteMeta['business_name'],
+            'email' => WorkspaceDemoPages::EMAIL,
+            'phone' => $defaultSiteMeta['phone'],
+            'footer_content' => $defaultSiteMeta['footer_content'],
+            'social_links' => [],
+        ]]);
 
         foreach ($languages as $language) {
             $localizedMeta = $this->localizedSiteMeta((string) $language->code, $title);
 
-            $site->translations()->updateOrCreate(['language_id' => $language->id], [
-                'title' => $title,
-                'meta' => [
+            $translation = $site->translations()->firstOrNew(['language_id' => $language->id]);
+            $words = $translation->meta ?? [];
+
+            $isFirstRun = ! array_key_exists('business_name', $words);
+
+            // Core gives a new site its plain name and this line; nobody wrote those.
+            if ($isFirstRun && ($words['footer_copy'] ?? null) === CreateSiteAction::FOOTER_LINE) {
+                unset($words['footer_copy']);
+            }
+
+            $translation->forceFill([
+                'title' => blank($translation->title) || ($isFirstRun && $translation->title === $site->name) ? $title : $translation->title,
+                'meta' => $words + [
                     'title_after_text' => null,
                     'business_name' => $localizedMeta['business_name'],
                     'description' => $localizedMeta['description'],
@@ -138,7 +132,7 @@ class DemoCreator extends ApDemoWidgetCreator
                         'intro_markdown' => null,
                     ],
                 ],
-            ]);
+            ])->save();
 
             $this->seedHomeDescription($site, $language, $localizedMeta['description'], $title);
 
@@ -219,11 +213,13 @@ class DemoCreator extends ApDemoWidgetCreator
 
         $names = is_array($data['name'] ?? null) ? $data['name'] : [];
         $name = $this->canonicalDemoPageName(Str::title($this->preferredTranslatedValue($names, $languages)));
-        $layout ??= $this->layoutForDemoPage($name);
 
+        // Before the layout, which places the form.
         if ($name === 'Contact') {
             $this->ensureContactFormIntegration($site);
         }
+
+        $layout ??= $this->layoutForDemoPage($name);
 
         $pageData = [
             'name' => $name,
@@ -241,7 +237,8 @@ class DemoCreator extends ApDemoWidgetCreator
 
         $languages->each(function (Language $language) use (&$pageData, $name, $data): void {
             $localizedName = $data['name'][$language->code] ?? $name;
-            $title = Str::title($this->canonicalDemoPageName($localizedName));
+            $localizedName = is_string($localizedName) ? $localizedName : $name;
+            $title = $this->canonicalDemoPageName(Str::title($localizedName));
 
             $slug = Str::slug($title);
 
@@ -270,15 +267,14 @@ class DemoCreator extends ApDemoWidgetCreator
             ];
         });
 
-        $page = $pageCreator->createPage($pageData, $site, $languages);
+        $page = WriteDemoPageAction::run($pageData, $site, $languages, $pageCreator);
+        $mayWrite = InstalledRecord::mayWrite($page);
 
-        if ($createMedia && $page instanceof Model) {
+        if ($createMedia && $mayWrite) {
             $this->createMedia($page, $name);
         }
 
-        if ($page instanceof Page) {
-            $this->syncDemoPageContentAssets($page, $name);
-        }
+        $this->syncDemoPageContentAssets($page, $name, mayCreate: $mayWrite);
 
         return $page;
     }
@@ -288,12 +284,13 @@ class DemoCreator extends ApDemoWidgetCreator
      */
     public function refreshDemoPage(Page $page, Collection $languages, bool $refreshUrls = true): Page
     {
-        $name = $this->canonicalDemoPageName($page->name);
-        $layout = $this->layoutForDemoPage($name);
+        if (! InstalledRecord::mayWrite($page)) {
+            $this->syncDemoPageContentAssets($page, $this->canonicalDemoPageName($page->name), mayCreate: false);
 
-        if (! $layout instanceof Layout) {
-            throw new InvalidArgumentException(sprintf('Unable to resolve a demo layout for [%s].', $name));
+            return $page->refresh();
         }
+
+        $name = $this->canonicalDemoPageName($page->name);
 
         if ($name === 'Contact') {
             $site = $page->site;
@@ -303,38 +300,49 @@ class DemoCreator extends ApDemoWidgetCreator
             $this->ensureContactFormIntegration($site);
         }
 
-        $page->forceFill([
-            'name' => $name,
-            'layout_id' => $layout->getKey(),
-            'meta' => $this->demoPageMeta($name),
-            'visible_from' => $page->visible_from ?? now()->subDay()->format('Y-m-d'),
-        ])->save();
+        $layout = $this->layoutForDemoPage($name);
 
-        $languages->each(function (Language $language) use ($page, $name): void {
-            $title = Str::title($name);
-            $content = $this->demoPageContent($name, $language->code)
-                ?? DummyContentGeneratorAction::run($language->code);
+        if (! $layout instanceof Layout) {
+            throw new InvalidArgumentException(sprintf('Unable to resolve a demo layout for [%s].', $name));
+        }
 
-            $translation = $page->translations()->firstOrNew(['language_id' => $language->getKey()]);
-            $translationPayload = [
-                'title' => $title,
-                'content' => $content,
-                'meta' => [
-                    'description' => str($content)->stripTags()->limit(160),
-                    'hero' => $this->demoPageHeroContent($name, $content),
-                    'hero_title' => $title,
-                    'keywords' => implode(',', array_slice(explode(' ', $title), 0, 10)),
-                    'label' => $title,
-                    'link_text' => 'Learn More',
-                    'slug' => Str::slug($title),
-                ],
-            ];
+        // As one step: a page that stopped halfway would count as changed for good.
+        DB::transaction(function () use ($page, $languages, $name, $layout): void {
+            $page->forceFill([
+                'name' => $name,
+                'layout_id' => $layout->getKey(),
+                'meta' => $this->demoPageMeta($name),
+                'visible_from' => $page->visible_from ?? now()->subDay()->format('Y-m-d'),
+            ])->save();
 
-            if (Schema::hasColumn($translation->getTable(), 'summary')) {
-                $translationPayload['summary'] = $this->demoPageSummary($name);
-            }
+            $languages->each(function (Language $language) use ($page, $name): void {
+                $title = $this->canonicalDemoPageName(Str::title($name));
+                $content = $this->demoPageContent($name, $language->code)
+                    ?? DummyContentGeneratorAction::run($language->code);
 
-            $translation->forceFill($translationPayload)->save();
+                $translation = $page->translations()->firstOrNew(['language_id' => $language->getKey()]);
+                $translationPayload = [
+                    'title' => $title,
+                    'content' => $content,
+                    'meta' => [
+                        'description' => str($content)->stripTags()->limit(160),
+                        'hero' => $this->demoPageHeroContent($name, $content),
+                        'hero_title' => $title,
+                        'keywords' => implode(',', array_slice(explode(' ', $title), 0, 10)),
+                        'label' => $title,
+                        'link_text' => 'Learn More',
+                        'slug' => Str::slug($title),
+                    ],
+                ];
+
+                if (Schema::hasColumn($translation->getTable(), 'summary')) {
+                    $translationPayload['summary'] = $this->demoPageSummary($name);
+                }
+
+                $translation->forceFill($translationPayload)->save();
+            });
+
+            InstalledRecord::record($page);
         });
 
         if ($refreshUrls) {
@@ -423,10 +431,10 @@ class DemoCreator extends ApDemoWidgetCreator
             ],
             default => [
                 'business_name' => $title . ' Ltd',
-                'description' => 'Demo site for ' . $title . ' with localized Capell content, pages, and media.',
-                'footer_content' => 'Footer content for ' . $title,
+                'description' => 'Desks and meeting rooms to rent by the day or the hour, in the middle of Aldermere.',
+                'footer_content' => '12 Mill Street, Aldermere. Open Monday to Friday, 8am to 6pm.',
                 'footer_copy' => sprintf('<p>&copy; :year %s. All rights reserved.</p>', $title),
-                'phone' => '+44 20 1234 5678',
+                'phone' => WorkspaceDemoPages::PHONE,
             ],
         };
     }

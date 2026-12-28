@@ -10,9 +10,9 @@ final class HomepageDemoImages
 
     /** @var array<string, string> */
     private const array WIDGET_FILES = [
-        'capell-home-hero-command-center' => 'workspace-3f622651c9b7.jpg',
-        'capell-home-demo-showcase' => 'packages-f3f598670664.jpg',
-        'capell-extension-marketplace-showcase' => 'workflow-8a21722f8d5f.jpg',
+        'capell-home-hero-command-center' => 'room-a17879f07c57.webp',
+        'capell-home-demo-showcase' => 'lounge-a3b5838259fe.webp',
+        'capell-extension-marketplace-showcase' => 'desk-6acadb32a49b.webp',
     ];
 
     /** @return array{type: string, url: string}|null */
@@ -29,24 +29,17 @@ final class HomepageDemoImages
         return [
             [
                 'image' => self::source(self::WIDGET_FILES['capell-home-hero-command-center']),
-                'alt' => 'Capell CMS workspace preview',
-                'label' => 'Page types',
-                'value' => 'Home, Resources, Services',
-                'status' => 'Typed',
-            ],
-            [
-                'image' => self::source(self::WIDGET_FILES['capell-home-demo-showcase']),
-                'alt' => 'Capell content package dashboard preview',
-                'label' => 'Packages',
-                'value' => 'Layout Builder, SEO, Search, Publishing',
-                'status' => 'Installed',
+                'alt' => 'White chairs round a wooden table by a window',
+                'label' => 'Rooms',
+                'value' => 'For two to twelve people',
+                'status' => 'From £12 an hour',
             ],
             [
                 'image' => self::source(self::WIDGET_FILES['capell-extension-marketplace-showcase']),
-                'alt' => 'Capell publishing workflow preview',
-                'label' => 'Workflow',
-                'value' => 'Draft, preview, approve, publish',
-                'status' => 'Traceable',
+                'alt' => 'A person writing on loose papers at a wooden table beside a mug',
+                'label' => 'Desks',
+                'value' => 'Bring your work and pick a seat',
+                'status' => '£14 a day',
             ],
         ];
     }

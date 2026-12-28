@@ -15,6 +15,7 @@ use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeGroupEnum;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Override;
 
 abstract class HomepageDemoWidgetCreator extends ModernDemoWidgetCreator
@@ -120,39 +121,41 @@ abstract class HomepageDemoWidgetCreator extends ModernDemoWidgetCreator
     {
         $source = HomepageDemoImages::sourceForWidget($widget->key);
 
-        if ($source === null) {
+        if ($source === null || ! SampleWidget::is($widget)) {
             return $widget;
         }
 
         $meta = is_array($widget->meta) ? $widget->meta : [];
         $meta['image_source'] = $source;
 
-        $widget->forceFill(['meta' => $meta])->save();
-
-        return $widget;
+        return SampleWidget::record($widget->forceFill(['meta' => $meta]));
     }
 
     private function withHomepageHeroSlides(Widget $widget): Widget
     {
+        if (! SampleWidget::is($widget)) {
+            return $widget;
+        }
+
         $meta = is_array($widget->meta) ? $widget->meta : [];
         $meta['hero_slides'] = HomepageDemoImages::heroSlides();
 
-        $widget->forceFill(['meta' => $meta])->save();
-
-        return $widget;
+        return SampleWidget::record($widget->forceFill(['meta' => $meta]));
     }
 
     private function withHomepageContent(Widget $widget): Widget
     {
+        if (! SampleWidget::is($widget)) {
+            return $widget;
+        }
+
         $meta = is_array($widget->meta) ? $widget->meta : [];
         $meta['content'] = HomepageDemoContent::mergeForWidget(
             $widget->key,
             isset($meta['content']) && is_array($meta['content']) ? $meta['content'] : [],
         );
 
-        $widget->forceFill(['meta' => $meta])->save();
-
-        return $widget;
+        return SampleWidget::record($widget->forceFill(['meta' => $meta]));
     }
 
     private function withHomepageHeroLayout(Widget $widget): Widget
@@ -162,13 +165,15 @@ abstract class HomepageDemoWidgetCreator extends ModernDemoWidgetCreator
 
     private function withContainedFullBleedSectionLayout(Widget $widget): Widget
     {
+        if (! SampleWidget::is($widget)) {
+            return $widget;
+        }
+
         $meta = is_array($widget->meta) ? $widget->meta : [];
         $meta['container'] = ContainerWidthEnum::Default->value;
         $meta['margin'] = ['none'];
         $meta['padding'] = ['none'];
 
-        $widget->forceFill(['meta' => $meta])->save();
-
-        return $widget;
+        return SampleWidget::record($widget->forceFill(['meta' => $meta]));
     }
 }

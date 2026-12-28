@@ -44,7 +44,7 @@ return [
     ],
 
     'health' => [
-        'minimum_widget_count' => 8,
+        'minimum_widget_count' => 5,
         'minimum_media_count' => 8,
         'homepage_opening_widget_keys' => [
             'capell-home-hero-command-center',
@@ -53,10 +53,7 @@ return [
             'capell-home-hero-command-center',
             'capell-home-proof-strip',
             'capell-home-demo-showcase',
-            'capell-home-demo-widgets-carousel',
-            'capell-extension-marketplace-showcase',
             'capell-home-technical-pipeline',
-            'capell-home-route-split',
             'capell-home-final-cta',
         ],
         'widget_asset_minimums' => [],

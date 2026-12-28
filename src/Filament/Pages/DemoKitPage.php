@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\DemoKit\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Support\TableName;
 use Capell\DemoKit\Actions\BuildDemoGenerationReviewAction;
@@ -28,7 +28,7 @@ use RuntimeException;
 
 final class DemoKitPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     public ?int $generationRunId = null;
 

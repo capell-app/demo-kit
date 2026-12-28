@@ -28,6 +28,9 @@ use Capell\DemoKit\Livewire\ResourcesLibrary;
 use Capell\DemoKit\Support\KitchenSinkPublicLayoutWidgetPayloadContributor;
 use Capell\LayoutBuilder\Contracts\PublicLayoutWidgetPayloadContributor;
 use Capell\LayoutBuilder\Enums\ConfiguratorTypeEnum;
+use Capell\LayoutBuilder\Support\OwnSectionWidgetRegistry;
+use Capell\LayoutBuilder\Support\PublicPageText\PageTextWidgetRegistry;
+use Capell\LayoutBuilder\Support\Widgets\WidgetPickerCopyRegistry;
 use Livewire\Livewire;
 use Override;
 use Spatie\LaravelPackageTools\Package;
@@ -126,6 +129,22 @@ final class DemoKitServiceProvider extends AbstractPackageServiceProvider
 
     private function registerRenderables(): void
     {
+        $this->callAfterResolving(
+            PageTextWidgetRegistry::class,
+            static fn (PageTextWidgetRegistry $widgets): PageTextWidgetRegistry => $widgets->register(self::DemoPageContentRenderable),
+        );
+
+        $this->callAfterResolving(
+            OwnSectionWidgetRegistry::class,
+            static fn (OwnSectionWidgetRegistry $widgets): OwnSectionWidgetRegistry => $widgets->register(self::DemoPageContentRenderable),
+        );
+
+        $this->callAfterResolving(WidgetPickerCopyRegistry::class, static function (WidgetPickerCopyRegistry $registry): void {
+            $registry->registerLines(self::DemoPageContentRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.page_content.' . $field), 'heroicon-o-document-text');
+            $registry->registerLines(self::HomepageSectionRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.homepage.' . $field), 'heroicon-o-home');
+            $registry->registerLines(self::KitchenSinkLivewireStressRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.live.' . $field), 'heroicon-o-bolt');
+        });
+
         if (! $this->app->bound(RenderableRegistry::class)) {
             return;
         }

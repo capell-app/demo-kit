@@ -55,7 +55,7 @@ final class DemoContentPool
             'Partners',
             'Support',
             'Pricing',
-            'Resources',
+            WorkspaceDemoPages::GOOD_TO_KNOW,
             'Sustainability',
             'Compliance',
             'Team',

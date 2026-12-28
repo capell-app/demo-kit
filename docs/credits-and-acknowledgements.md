@@ -24,11 +24,11 @@ Package role: Demo content and media kit for Capell
 
 Demo Kit is useful because empty installs are hard to judge. Demo content, media, and seedable examples make package bugs easier to reproduce and the product easier to understand.
 
-The bundled Foundation showcase photographs were retrieved from Unsplash on 12 August 2026 and are retained locally so the public demo does not depend on a third-party image request:
+The three photographs on the demo's home page come from Wikimedia Commons, and their makers gave them to the public domain (CC0 1.0). They are kept in the package, so the demo asks no other site for them:
 
-- `photo-1497366754035-f200968a6e72` — workspace.
-- `photo-1516321318423-f06f85e504b3` — laptop and notebook.
-- `photo-1454165804606-c3d57bc86b40` — planning session.
+- [White chairs round a wooden table by a window](https://commons.wikimedia.org/wiki/File:Chairs_in_a_meeting_room_%28Unsplash%29.jpg), by Breather.
+- [A person writing on loose papers at a wooden table beside a mug](https://commons.wikimedia.org/wiki/File:Person_writing_on_brown_wooden_table_near_white_ceramic_mug.jpg), by Unseen Studio.
+- [A bright room with bookshelves, a blue sofa and armchairs](https://commons.wikimedia.org/wiki/File:Bookshelf_and_blue_couch_%28Unsplash%29.jpg), by Ben Garratt.
 
 ## Keeping This Page Current
 

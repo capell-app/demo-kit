@@ -15,6 +15,7 @@ use Capell\DemoKit\Bridges\HtmlCache\DemoHtmlCacheBridge;
 use Capell\DemoKit\Data\DemoProfileData;
 use Capell\Frontend\Actions\AssertPublicRenderContractAction;
 use Capell\LayoutBuilder\Models\Widget;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -156,6 +157,15 @@ final class AssertDefaultDemoInstallHealthAction
         $widgets = $this->layoutWidgetKeys($layout);
         $actual = array_slice($widgets, 0, count($this->profile->showcaseWidgetOrder));
 
+        if ($actual !== $this->profile->showcaseWidgetOrder && $layout instanceof Layout && $this->demoLeavesAsItIs($layout, $widgets)) {
+            return new DoctorCheckResultData(
+                label: 'Demo Kit: showcase widgets in order',
+                passed: true,
+                message: 'The home page was changed after the demo made it, or an earlier demo made it. It is left as it is.',
+                id: 'legacy.default.demo.showcase.widget.order',
+            );
+        }
+
         if ($actual !== $this->profile->showcaseWidgetOrder) {
             return new DoctorCheckResultData(
                 label: 'Demo Kit: showcase widgets in order',
@@ -176,6 +186,18 @@ final class AssertDefaultDemoInstallHealthAction
             message: 'Homepage uses the configured showcase widget order.',
             id: 'legacy.default.demo.showcase.widget.order',
         );
+    }
+
+    /**
+     * Running the demo again does not change such a page, so its order is no fault to report.
+     *
+     * @param  array<int, string>  $widgets
+     */
+    private function demoLeavesAsItIs(Layout $layout, array $widgets): bool
+    {
+        $holdsDemoSections = array_filter($widgets, static fn (string $key): bool => str_starts_with($key, 'capell-home-')) !== [];
+
+        return $holdsDemoSections && ! InstalledRecord::mayWrite($layout);
     }
 
     private function configuredShowcaseWidgetsExist(): DoctorCheckResultData

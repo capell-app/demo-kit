@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace Capell\DemoKit\Actions;
 
 use Capell\Core\Actions\SetupPageUrlsAction;
+use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\DemoKit\Support\Creator\DemoCreator;
+use Capell\DemoKit\Support\WorkspaceDemoPages;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -31,7 +34,7 @@ final class RefreshDemoStitchPagesAction
     private const array RootPageNames = [
         'Contact',
         'Pricing',
-        'Resources',
+        WorkspaceDemoPages::GOOD_TO_KNOW,
         'About Us',
         'Homepage 2',
         'Services',
@@ -76,7 +79,7 @@ final class RefreshDemoStitchPagesAction
             $rootPages = [];
             $childPages = collect();
 
-            $this->deactivateDuplicateActiveUrlsForSite($site);
+            $this->releaseDuplicateAddresses($site);
 
             foreach (self::RootPageNames as $pageName) {
                 $page = $this->findOrCreatePage($creator, $site, $languages, $pageName);
@@ -95,21 +98,9 @@ final class RefreshDemoStitchPagesAction
 
             $refreshedSitePages = collect($rootPages)->values()->merge($childPages);
 
-            $this->deactivateDuplicateActiveUrls($refreshedSitePages);
-
-            collect($rootPages)->each(function (Page $page): void {
-                $this->deactivateConflictingUrlsForPage($page);
-
-                SetupPageUrlsAction::run($page);
-            });
-
-            $childPages->each(function (Page $page): void {
-                $this->deactivateConflictingUrlsForPage($page);
-
-                SetupPageUrlsAction::run($page);
-            });
-
-            $this->deactivateDuplicateActiveUrls($refreshedSitePages);
+            $this->releaseDuplicateAddresses($site);
+            $refreshedSitePages->each($this->setupAddress(...));
+            $this->releaseDuplicateAddresses($site);
         });
 
         return $refreshedPages;
@@ -176,7 +167,7 @@ final class RefreshDemoStitchPagesAction
 
         $pages = Page::query()
             ->where('site_id', $site->getKey())
-            ->where('name', $pageName)
+            ->where(static fn (Builder $query): Builder => $query->where('name', $pageName)->orWhere('admin->' . WriteDemoPageAction::NAME, $pageName))
             ->oldest('id')
             ->get();
 
@@ -198,86 +189,59 @@ final class RefreshDemoStitchPagesAction
 
         throw_unless($page instanceof Page, RuntimeException::class, 'Demo page creator must return a page model.');
 
-        if ($page->parent_id !== $expectedParentId) {
-            $page->forceFill(['parent_id' => $expectedParentId])->save();
+        // Only a page the demo made and nobody changed goes where the demo has it now.
+        if ($page->parent_id !== $expectedParentId && InstalledRecord::mayWrite($page)) {
+            $admin = $page->getAttribute('admin');
+            InstalledRecord::record($page->forceFill([
+                'parent_id' => $expectedParentId,
+                'admin' => [...(is_array($admin) ? $admin : []), WriteDemoPageAction::PARENT => WriteDemoPageAction::parentMark($expectedParentId)],
+            ]));
         }
 
         return $page;
     }
 
-    private function deactivateConflictingUrlsForPage(Page $page): void
+    /** Gives the page its address, unless it is somebody's own page or another page of theirs has that address. */
+    private function setupAddress(Page $page): void
     {
-        $page->loadMissing(['translations.language']);
+        if (! $this->isTheDemos($page)) {
+            return;
+        }
 
-        $page->translations->each(function (Model $translation) use ($page): void {
-            $language = $translation->language;
-
-            if ($language === null) {
-                return;
-            }
-
-            $url = $page->getParentUrl($language);
-            $slug = $translation->slug;
-
-            if (! str_starts_with($url, '/')) {
-                $url = '/' . $url;
-            }
-
-            if ($slug !== '/') {
-                if (! str_ends_with($url, '/')) {
-                    $url .= '/';
-                }
-
-                $url .= $slug;
-            }
-
-            PageUrl::query()
-                ->where('site_id', $page->site_id)
-                ->where('language_id', $translation->language_id)
-                ->where('url', $url)
-                ->where('status', true)
-                ->where(function (Builder $query) use ($page): void {
-                    $query
-                        ->where('pageable_type', '!=', $page->getMorphClass())
-                        ->orWhere('pageable_id', '!=', $page->getKey());
-                })
-                ->update(['status' => false]);
-        });
+        try {
+            SetupPageUrlsAction::run($page);
+        } catch (PageUrlCollisionException) {
+            KeptRecords::note($page);
+        }
     }
 
-    private function deactivateDuplicateActiveUrlsForSite(Site $site): void
+    /** Where two pages have one address, those of the demo give way, and of two demo pages the later one. */
+    private function releaseDuplicateAddresses(Site $site): void
     {
-        PageUrl::query()
+        $pageType = (new Page)->getMorphClass();
+        $activeUrls = PageUrl::query()
             ->where('site_id', $site->getKey())
             ->where('status', true)
             ->orderBy('id')
-            ->get()
-            ->groupBy(fn (PageUrl $pageUrl): string => $pageUrl->language_id . '|' . $pageUrl->url)
-            ->each(function (Collection $pageUrls): void {
+            ->get();
+
+        // Only a page can be the demo's. The class of another record may be gone with its extension.
+        $activeUrls->where('pageable_type', $pageType)->load('pageable');
+
+        $activeUrls
+            ->groupBy(static fn (PageUrl $pageUrl): string => $pageUrl->language_id . '|' . $pageUrl->url)
+            ->filter(static fn (Collection $pageUrls): bool => $pageUrls->count() > 1)
+            ->each(function (Collection $pageUrls) use ($pageType): void {
+                $demos = $pageUrls->filter(fn (PageUrl $pageUrl): bool => $pageUrl->pageable_type === $pageType && $this->isTheDemos($pageUrl->pageable));
+
                 PageUrl::query()
-                    ->whereKey($pageUrls->skip(1)->pluck('id')->all())
+                    ->whereKey($demos->skip($demos->count() === $pageUrls->count() ? 1 : 0)->pluck('id')->all())
                     ->update(['status' => false]);
             });
     }
 
-    /**
-     * @param  Collection<int, Page>  $pages
-     */
-    private function deactivateDuplicateActiveUrls(Collection $pages): void
+    private function isTheDemos(mixed $page): bool
     {
-        $pages->each(function (Page $page): void {
-            $page->pageUrls()
-                ->where('status', true)
-                ->get()
-                ->each(function (Model $pageUrl): void {
-                    PageUrl::query()
-                        ->where('site_id', $pageUrl->site_id)
-                        ->where('language_id', $pageUrl->language_id)
-                        ->where('url', $pageUrl->url)
-                        ->where('status', true)
-                        ->whereKeyNot($pageUrl->getKey())
-                        ->update(['status' => false]);
-                });
-        });
+        return $page instanceof Page && InstalledRecord::isUntouched($page);
     }
 }

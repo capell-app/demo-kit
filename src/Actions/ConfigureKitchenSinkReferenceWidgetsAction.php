@@ -6,12 +6,15 @@ namespace Capell\DemoKit\Actions;
 
 use Capell\Core\Models\Language;
 use Capell\LayoutBuilder\Models\Widget;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * @method static void run(EloquentCollection<int, \Capell\Core\Models\Language> $languages)
+ * @method static void run(EloquentCollection<int, \Capell\Core\Models\Language> $languages, bool $isFirstRun = true)
  */
 final class ConfigureKitchenSinkReferenceWidgetsAction
 {
@@ -21,9 +24,10 @@ final class ConfigureKitchenSinkReferenceWidgetsAction
     /**
      * @param  EloquentCollection<int, Language>  $languages
      */
-    public function handle(EloquentCollection $languages): void
+    public function handle(EloquentCollection $languages, bool $isFirstRun = true): void
     {
-        foreach (['latest-pages', 'pages-card'] as $widgetKey) {
+        // Every page may use these two, so a later run does not touch what somebody chose for them.
+        foreach ($isFirstRun ? ['latest-pages', 'pages-card'] : [] as $widgetKey) {
             $widget = Widget::query()->firstWhere('key', $widgetKey);
 
             if (! $widget instanceof Widget) {
@@ -42,24 +46,29 @@ final class ConfigureKitchenSinkReferenceWidgetsAction
         foreach (self::widgetFamilies() as $key => $family) {
             $widget = Widget::query()->firstWhere('key', $key);
 
-            if (! $widget instanceof Widget) {
+            if (! $widget instanceof Widget || (! $isFirstRun && ! InstalledRecord::mayWrite($widget))) {
                 continue;
             }
 
-            $widget->forceFill([
-                'meta' => [
-                    ...($widget->meta ?? []),
-                    'family' => $family['family'],
-                    'sections' => $this->sections($family['headings']),
-                ],
-            ])->save();
+            // As one step: a section that stopped halfway would count as changed for good.
+            DB::transaction(function () use ($widget, $family, $languages): void {
+                $widget->forceFill([
+                    'meta' => [
+                        ...($widget->meta ?? []),
+                        'family' => $family['family'],
+                        'sections' => $this->sections($family['headings']),
+                    ],
+                ])->save();
 
-            foreach ($languages as $language) {
-                $widget->translations()->updateOrCreate(
-                    ['language_id' => $language->getKey()],
-                    ['title' => $family['title'], 'content' => '<p>' . e($family['summary']) . '</p>'],
-                );
-            }
+                foreach ($languages as $language) {
+                    $widget->translations()->updateOrCreate(
+                        ['language_id' => $language->getKey()],
+                        ['title' => $family['title'], 'content' => '<p>' . e($family['summary']) . '</p>'],
+                    );
+                }
+
+                SampleWidget::record($widget);
+            });
         }
     }
 

@@ -18,8 +18,9 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Creator\BlueprintCreator;
-use Capell\Core\Support\Creator\PageCreator;
 use Capell\LayoutBuilder\Actions\InstallLayoutBuilderWidgetCatalogAction;
+use Capell\LayoutBuilder\Support\Creator\DemoFingerprint;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -144,13 +145,13 @@ final class InstallKitchenSinkDemoPageAction
 
         $this->ensureSiteDomains($site, $languages);
 
+        $isFirstRun = Layout::query()->where('key', 'kitchen-sink-demo')->doesntExist();
         $layout = $this->layout();
-        $this->widgets($languages);
+        $this->widgets($languages, $isFirstRun);
 
         $this->adoptLegacyKitchenSinkShowcasePage($site, $layout);
 
-        /** @var Page $page */
-        $page = resolve(PageCreator::class)->createPage([
+        $page = WriteDemoPageAction::run([
             'name' => self::PageName,
             'layout_id' => $layout->getKey(),
             'type_key' => PageTypeEnum::Default,
@@ -159,8 +160,10 @@ final class InstallKitchenSinkDemoPageAction
             'translations' => $this->pageTranslations($languages),
         ], $site, $languages);
 
-        $page->forceFill(['order' => 20])->save();
-        $this->ensureDemoMedia($page, 'pricing', MediaCollectionEnum::Image);
+        if (InstalledRecord::mayWrite($page)) {
+            $page->forceFill(['order' => 20])->save();
+            $this->ensureDemoMedia($page, 'pricing', MediaCollectionEnum::Image);
+        }
 
         $contextPages = CreateKitchenSinkContextPagesAction::run(
             $site,
@@ -177,7 +180,11 @@ final class InstallKitchenSinkDemoPageAction
             self::LivewireLatestPagesWidgetKey,
             self::contextAssetLimit(),
         );
-        SetupPageUrlsAction::run($page);
+
+        if (! $page->trashed()) {
+            SetupPageUrlsAction::run($page);
+        }
+
         $this->deleteLegacyNestedPageUrls($site);
 
         return $page->refresh();
@@ -281,22 +288,16 @@ final class InstallKitchenSinkDemoPageAction
 
     private function layout(): Layout
     {
-        /** @var Layout $layout */
-        $layout = Layout::query()->updateOrCreate(
-            ['key' => 'kitchen-sink-demo'],
-            [
-                'name' => self::PageName,
-                'containers' => [
-                    'main' => [
-                        'meta' => ['landmark' => 'main'],
-                        'widgets' => array_map($this->layoutWidget(...), self::layoutWidgetEntries()),
-                    ],
+        return InstalledRecord::layout('kitchen-sink-demo', [
+            'name' => self::PageName,
+            'containers' => [
+                'main' => [
+                    'meta' => ['landmark' => 'main'],
+                    'widgets' => array_map($this->layoutWidget(...), self::layoutWidgetEntries()),
                 ],
-                'status' => true,
             ],
-        );
-
-        return $layout;
+            'status' => true,
+        ]);
     }
 
     private function adoptLegacyKitchenSinkShowcasePage(Site $site, Layout $layout): void
@@ -316,9 +317,11 @@ final class InstallKitchenSinkDemoPageAction
 
         if ($legacyParentPage instanceof Page) {
             if ($legacyPage instanceof Page) {
-                Page::query()
-                    ->where('parent_id', $legacyPage->getKey())
-                    ->update(['parent_id' => $legacyParentPage->getKey()]);
+                foreach (Page::query()->where('site_id', $site->getKey())->where('parent_id', $legacyPage->getKey())->orderBy('_lft')->get() as $child) {
+                    // Saving the page gives it its place in the page tree, which updating the column alone would not.
+                    $child->setAttribute('parent_id', $legacyParentPage->getKey());
+                    $child->save();
+                }
 
                 $legacyPage->pageUrls()->withTrashed()->delete();
                 $legacyPage->delete();
@@ -333,7 +336,8 @@ final class InstallKitchenSinkDemoPageAction
             return;
         }
 
-        if (! $legacyPage instanceof Page || $legacyPage->parent_id === null) {
+        // One with a record was made at the root, so somebody moved it since.
+        if (! $legacyPage instanceof Page || $legacyPage->parent_id === null || DemoFingerprint::isMarked($legacyPage)) {
             return;
         }
 
@@ -387,9 +391,9 @@ final class InstallKitchenSinkDemoPageAction
     /**
      * @param  EloquentCollection<int, Language>  $languages
      */
-    private function widgets(EloquentCollection $languages): void
+    private function widgets(EloquentCollection $languages, bool $isFirstRun): void
     {
-        ConfigureKitchenSinkReferenceWidgetsAction::run($languages);
+        ConfigureKitchenSinkReferenceWidgetsAction::run($languages, $isFirstRun);
         CreateKitchenSinkSourceWidgetsAction::run($languages);
 
         CreateKitchenSinkVariantWidgetsAction::run($languages, array_values(self::layoutWidgetEntries()));

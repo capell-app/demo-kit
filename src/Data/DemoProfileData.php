@@ -31,7 +31,7 @@ final class DemoProfileData extends Data
         return new self(
             seed: config('capell-demo-kit.seed'),
             counts: config('capell-demo-kit.counts'),
-            minimumWidgetCount: (int) config('capell-demo-kit.health.minimum_widget_count', 8),
+            minimumWidgetCount: (int) config('capell-demo-kit.health.minimum_widget_count', 5),
             minimumMediaCount: (int) config('capell-demo-kit.health.minimum_media_count', 8),
             homepageOpeningWidgetKeys: self::stringList(config('capell-demo-kit.health.homepage_opening_widget_keys'), [
                 'capell-home-hero-command-center',
@@ -40,10 +40,7 @@ final class DemoProfileData extends Data
                 'capell-home-hero-command-center',
                 'capell-home-proof-strip',
                 'capell-home-demo-showcase',
-                'capell-home-demo-widgets-carousel',
-                'capell-extension-marketplace-showcase',
                 'capell-home-technical-pipeline',
-                'capell-home-route-split',
                 'capell-home-final-cta',
             ]),
             widgetAssetMinimums: self::integerMap(config('capell-demo-kit.health.widget_asset_minimums'), []),

@@ -18,11 +18,16 @@ use Capell\DemoKit\Actions\CreateFoundationShowcaseVisitAction;
 use Capell\DemoKit\Bridges\Navigation\DemoNavigationBridge;
 use Capell\DemoKit\LayoutBuilder\Data\DemoSitePlanData;
 use Capell\DemoKit\Support\Creator\DemoCreator;
+use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Support\Creator\ContentCreator;
+use Capell\LayoutBuilder\Support\Creator\DemoFingerprint;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
 use Exception;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -33,6 +38,9 @@ class CreateLayoutBuilderDemoSiteAction
 {
     use AsFake;
     use AsObject;
+
+    /** @var list<string> Areas of an installed home layout that the demo has no use for. */
+    private const array REPLACED_AREAS = ['main', 'faq-main', 'faq-col', 'secondary', 'split-two'];
 
     private DemoCreator $demoCreator;
 
@@ -64,7 +72,8 @@ class CreateLayoutBuilderDemoSiteAction
         }
 
         if ($site->default) {
-            $this->setupHomepage($homePage);
+            // As one step: a first run that stopped halfway would look like a layout somebody had rearranged.
+            DB::transaction(fn () => $this->setupHomepage($homePage));
             CreateFoundationShowcaseArticleAction::run($site);
             CreateFoundationShowcaseVisitAction::run($site);
             CreateFoundationShowcaseMediaAction::run($site);
@@ -76,37 +85,36 @@ class CreateLayoutBuilderDemoSiteAction
         return true;
     }
 
+    /** Puts the demo in the home layout while nobody has arranged that, the first time and on every later run. */
     private function setupHomepage(Pageable $page): void
     {
         $layout = $this->getHomeLayout();
         throw_unless($layout instanceof Layout, Exception::class, 'Unable to find homepage layout');
 
-        $page->update(['layout_id' => $layout->id]);
+        if ($page->getAttribute('layout_id') === null) {
+            $page->update(['layout_id' => $layout->id]);
+        }
 
-        $containers = $layout->getAttribute('containers');
-        $containers = is_array($containers) ? $containers : [];
+        // An earlier demo made this page, with more sections. New words in some of them would leave it half old, half new.
+        if (! DemoFingerprint::isMarked($layout) && Widget::query()->where('key', 'capell-home-hero-command-center')->exists()) {
+            KeptRecords::note($layout);
+
+            return;
+        }
 
         $orderedContainers = [];
-        $remainingContainers = array_diff_key($containers, array_flip([
-            'ap-widgets',
-            'hero',
-            'main',
-            'faq-main',
-            'faq-col',
-            'secondary',
-            'split-two',
-        ]));
-
+        // Also when the layout stays: the sections in it that nobody changed are still refreshed.
         $this->populateAPWidgetsContainer($orderedContainers);
+        $areas = [...array_keys($orderedContainers), ...self::REPLACED_AREAS];
 
-        $containers = [
-            ...$orderedContainers,
-            ...$remainingContainers,
-        ];
+        if (! InstalledRecord::mayArrangeHome($layout, $areas)) {
+            return;
+        }
 
-        $layout->update([
-            'containers' => $containers,
-        ]);
+        $containers = $layout->getAttribute('containers');
+        $remainingContainers = array_diff_key(is_array($containers) ? $containers : [], array_flip($areas));
+
+        InstalledRecord::record($layout->fill(['containers' => [...$orderedContainers, ...$remainingContainers]]));
     }
 
     /**
@@ -117,10 +125,7 @@ class CreateLayoutBuilderDemoSiteAction
         $heroWidget = $this->demoCreator->createHomepageHeroCommandCenterWidget();
         $proofWidget = $this->demoCreator->createHomepageProofStripWidget();
         $showcaseWidget = $this->demoCreator->createHomepageDemoShowcaseWidget();
-        $widgetsCarouselWidget = $this->demoCreator->createHomepageDemoWidgetsCarouselWidget();
-        $marketplaceWidget = $this->demoCreator->createHomepageMarketplaceWidget();
         $pipelineWidget = $this->demoCreator->createHomepageTechnicalPipelineWidget();
-        $routeSplitWidget = $this->demoCreator->createHomepageRouteSplitWidget();
         $finalCtaWidget = $this->demoCreator->createHomepageFinalCtaWidget();
 
         $containers['hero'] = [
@@ -140,10 +145,7 @@ class CreateLayoutBuilderDemoSiteAction
             'widgets' => [
                 ['widget_key' => $proofWidget->key],
                 ['widget_key' => $showcaseWidget->key],
-                ['widget_key' => $widgetsCarouselWidget->key],
-                ['widget_key' => $marketplaceWidget->key],
                 ['widget_key' => $pipelineWidget->key],
-                ['widget_key' => $routeSplitWidget->key],
             ],
         ];
 

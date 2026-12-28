@@ -14,6 +14,7 @@ use Capell\LayoutBuilder\Actions\InstallPackageAction as LayoutBuilderInstallPac
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Support\CapellLayoutBuilderManager;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -63,6 +64,37 @@ it('passes the showcase order asset and placeholder demo checks for curated home
     expect(demoHealthCheck($checks, 'legacy.default.demo.showcase.widget.order')->passed)->toBeTrue()
         ->and(demoHealthCheck($checks, 'legacy.default.demo.ap.widget.assets')->passed)->toBeTrue()
         ->and(demoHealthCheck($checks, 'legacy.default.demo.placeholder.labels')->passed)->toBeTrue();
+});
+
+it('accepts the eight sections of a home page that an earlier demo made', function (): void {
+    // Catches: every existing demo reported as broken, with advice that no longer changes its page.
+    $language = Language::factory()->english()->create();
+    $site = Site::factory()->default()->language($language)->withTranslations($language)->create();
+    $layout = createDemoHealthLayout($site, [
+        'capell-home-hero-command-center', 'capell-home-proof-strip', 'capell-home-demo-showcase', 'capell-home-demo-widgets-carousel',
+        'capell-extension-marketplace-showcase', 'capell-home-technical-pipeline', 'capell-home-route-split', 'capell-home-final-cta',
+    ]);
+    Page::factory()->home()->site($site)->layout($layout)->withTranslations($language, ['title' => 'Home'])->create();
+
+    $checks = AssertDefaultDemoInstallHealthAction::run()->checks->keyBy('id');
+
+    expect(demoHealthCheck($checks, 'legacy.default.demo.showcase.widget.order')->passed)->toBeTrue();
+});
+
+it('accepts a home page that somebody rearranged, and still reports one that the demo itself left in the wrong order', function (): void {
+    // Catches: an owner's own order reported as a fault, with the advice to run the demo again.
+    $language = Language::factory()->english()->create();
+    $site = Site::factory()->default()->language($language)->withTranslations($language)->create();
+    $layout = createDemoHealthLayout($site, array_reverse(showcaseWidgetKeys()));
+    Page::factory()->home()->site($site)->layout($layout)->withTranslations($language, ['title' => 'Home'])->create();
+    InstalledRecord::record($layout);
+    $passes = static fn (): bool => demoHealthCheck(AssertDefaultDemoInstallHealthAction::run()->checks->keyBy('id'), 'legacy.default.demo.showcase.widget.order')->passed;
+
+    expect($passes())->toBeFalse();
+
+    $layout->update(['containers' => ['main' => ['widgets' => [['widget_key' => 'capell-home-final-cta'], ['widget_key' => 'capell-home-proof-strip']]]]]);
+
+    expect($passes())->toBeTrue();
 });
 
 it('allows applications to configure the homepage health profile', function (): void {
@@ -148,10 +180,7 @@ function showcaseWidgetKeys(): array
         'capell-home-hero-command-center',
         'capell-home-proof-strip',
         'capell-home-demo-showcase',
-        'capell-home-demo-widgets-carousel',
-        'capell-extension-marketplace-showcase',
         'capell-home-technical-pipeline',
-        'capell-home-route-split',
         'capell-home-final-cta',
     ];
 }
@@ -207,10 +236,7 @@ function showcaseWidgetTitle(string $key): string
         'capell-home-hero-command-center' => 'Capell CMS',
         'capell-home-proof-strip' => 'Proof points for a healthier release',
         'capell-home-demo-showcase' => 'A complete CMS foundation',
-        'capell-home-demo-widgets-carousel' => 'Interactive demo widgets',
-        'capell-extension-marketplace-showcase' => 'Extension marketplace showcase',
         'capell-home-technical-pipeline' => 'Everything visible is backed by editable records',
-        'capell-home-route-split' => 'From model to public page',
         'capell-home-final-cta' => 'A demo site that proves the CMS stack is wired',
     ][$key];
 }

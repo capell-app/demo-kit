@@ -19,13 +19,18 @@ use Capell\Core\Support\TableName;
 use Capell\DemoKit\Bridges\Navigation\DemoNavigationBridge;
 use Capell\DemoKit\Providers\DemoKitServiceProvider;
 use Capell\DemoKit\Support\DemoMediaMetadata;
+use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Actions\CreateHeroWidgetAction;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetComponentEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeEnum;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Models\WidgetAsset;
+use Capell\LayoutBuilder\Support\Creator\DemoFingerprint;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Error;
 use Exception;
 use FilesystemIterator;
@@ -369,17 +374,18 @@ abstract class BaseDemoCreator
             'status' => true,
         ];
 
-        $widget = Widget::query()->firstOrCreate(['key' => 'demo-page-content'], $attributes);
-        $widget->forceFill($attributes);
+        $widget = Widget::query()->firstOrNew(['key' => 'demo-page-content']);
 
-        if ($widget->isDirty()) {
-            $widget->save();
-        }
-
-        return $this->demoPageContentWidget = $widget;
+        return $this->demoPageContentWidget = InstalledRecord::mayWrite($widget)
+            ? SampleWidget::record($widget->forceFill($attributes))
+            : $widget;
     }
 
-    protected function syncDemoPageContentAssets(Page $page, string $name): void
+    /**
+     * Writes the sections that the demo keeps for one page, and leaves alone each one that somebody changed or took off
+     * the page. On a page of somebody's own, or one they changed, nothing is added or taken away.
+     */
+    protected function syncDemoPageContentAssets(Page $page, string $name, bool $mayCreate = true): void
     {
         if (! CapellCore::hasAsset('Section') || ! Schema::hasTable(resolve($this->contentModel)->getTable())) {
             return;
@@ -392,11 +398,11 @@ abstract class BaseDemoCreator
         }
 
         $widget = $this->ensureDemoPageContentWidget();
-        $assetType = resolve($this->contentModel)->getMorphClass();
         $activeKeys = array_column($definitions, 'key');
 
-        DB::transaction(function () use ($activeKeys, $assetType, $widget, $definitions, $page): void {
-            $existingSeededAssets = $widget->assets()
+        DB::transaction(function () use ($activeKeys, $widget, $definitions, $page, $mayCreate): void {
+            /** @var Collection<int, WidgetAsset> $placed */
+            $placed = $widget->assets()
                 ->where([
                     'pageable_id' => $page->getKey(),
                     'pageable_type' => $page->getMorphClass(),
@@ -406,49 +412,69 @@ abstract class BaseDemoCreator
                 ->get()
                 ->filter(fn (WidgetAsset $asset): bool => ($asset->meta['demo_kit_seed'] ?? false) === true);
 
-            $existingSeededAssets
+            $placed
                 ->reject(fn (WidgetAsset $asset): bool => in_array($asset->meta['demo_page_asset_key'] ?? null, $activeKeys, true))
+                ->filter(fn (WidgetAsset $asset): bool => $this->isUntouchedPageSection($page, $asset))
                 ->each(fn (WidgetAsset $asset): ?bool => $asset->delete());
 
             foreach ($definitions as $order => $definition) {
-                $asset = $this->createDemoPageContentAsset($page, $definition);
+                $key = $definition['key'] ?? null;
+                throw_unless(is_string($key), RuntimeException::class, 'Demo page section must have a key.');
+                $placement = $placed->first(fn (WidgetAsset $asset): bool => ($asset->meta['demo_page_asset_key'] ?? null) === $key);
+                $mayWrite = $placement instanceof WidgetAsset
+                    ? $this->isUntouchedPageSection($page, $placement)
+                    : $mayCreate && ! DemoFingerprint::isMarked($page, $this->pageSectionMark($key));
 
-                $widget->assets()->updateOrCreate(
-                    [
-                        'pageable_id' => $page->getKey(),
-                        'pageable_type' => $page->getMorphClass(),
-                        'container' => 'main',
-                        'occurrence' => 1,
-                        'asset_type' => $assetType,
-                        'asset_id' => $asset->getKey(),
-                        'workspace_id' => 0,
-                    ],
-                    [
-                        'order' => $order,
-                        'meta' => [
-                            'demo_kit_seed' => true,
-                            'demo_page_asset_key' => $definition['key'],
-                            'variant' => $definition['variant'],
-                            'layout' => $definition['layout'],
-                            'eyebrow' => $definition['eyebrow'],
-                            'title' => $definition['title'],
-                            'intro' => $definition['intro'],
-                            'items' => $definition['items'] ?? [],
-                            'metrics' => $definition['metrics'] ?? [],
-                            'steps' => $definition['steps'] ?? [],
-                            'filters' => $definition['filters'] ?? [],
-                            'cta' => $definition['cta'] ?? [],
-                        ],
-                    ],
-                );
+                if ($mayWrite) {
+                    $this->writeDemoPageSection($page, $widget, $key, $definition, $order, $placement);
+                }
             }
+
+            $page->saveQuietly();
         }, attempts: 5);
+    }
+
+    /** @param  array<string, mixed>  $definition */
+    protected function writeDemoPageSection(Page $page, Widget $widget, string $key, array $definition, int $order, ?WidgetAsset $placement): void
+    {
+        $asset = $this->createDemoPageContentAsset($page, $definition, $placement?->asset()->first());
+        $placement ??= $widget->assets()->make([
+            'pageable_id' => $page->getKey(),
+            'pageable_type' => $page->getMorphClass(),
+            'container' => 'main',
+            'occurrence' => 1,
+            'workspace_id' => 0,
+        ]);
+
+        throw_unless($placement instanceof WidgetAsset, RuntimeException::class, 'Demo page section placement must be a widget asset model.');
+
+        $placement->fill([
+            'asset_type' => $asset->getMorphClass(),
+            'asset_id' => $asset->getKey(),
+            'order' => $order,
+            'meta' => [
+                'demo_kit_seed' => true,
+                'demo_page_asset_key' => $definition['key'],
+                'variant' => $definition['variant'],
+                'layout' => $definition['layout'],
+                'eyebrow' => $definition['eyebrow'],
+                'title' => $definition['title'],
+                'intro' => $definition['intro'],
+                'items' => $definition['items'] ?? [],
+                'metrics' => $definition['metrics'] ?? [],
+                'steps' => $definition['steps'] ?? [],
+                'filters' => $definition['filters'] ?? [],
+                'cta' => $definition['cta'] ?? [],
+            ],
+        ])->save();
+
+        DemoFingerprint::mark($page, $this->pageSectionContent($placement->refresh()), $this->pageSectionMark($key));
     }
 
     /**
      * @param  array<string, mixed>  $definition
      */
-    protected function createDemoPageContentAsset(Page $page, array $definition): Model
+    protected function createDemoPageContentAsset(Page $page, array $definition, ?Model $asset = null): Model
     {
         $sectionType = Blueprint::query()->firstOrCreate(
             [
@@ -462,26 +488,58 @@ abstract class BaseDemoCreator
             ],
         );
 
-        $asset = $this->contentModel::query()->updateOrCreate(
-            [
-                'name' => sprintf('Demo page asset: %s: %s', $page->name, $definition['key']),
-                'blueprint_id' => $sectionType->getKey(),
+        // Each page has its own row, so that an edit on one site does not show on another.
+        $asset ??= new $this->contentModel;
+        $asset->fill([
+            'name' => sprintf('Demo page asset: %s: %s', $page->name, $definition['key']),
+            'blueprint_id' => $sectionType->getKey(),
+            'site_id' => $page->site_id,
+            'order' => (int) ($definition['order'] ?? 0),
+            'meta' => [
+                'demo_kit_seed' => true,
+                'demo_page_asset_key' => $definition['key'],
+                'variant' => $definition['variant'],
             ],
-            [
-                'site_id' => $page->site_id,
-                'order' => (int) ($definition['order'] ?? 0),
-                'meta' => [
-                    'demo_kit_seed' => true,
-                    'demo_page_asset_key' => $definition['key'],
-                    'variant' => $definition['variant'],
-                ],
-                'visible_from' => now()->subDay(),
-            ],
-        );
-
-        throw_unless($asset instanceof Model, RuntimeException::class, 'Demo page content asset creation must return a model.');
+            'visible_from' => $asset->getAttribute('visible_from') ?? now()->subDay(),
+        ])->save();
 
         return $asset;
+    }
+
+    /** The record of a page's section stands with the page: a section has no place of its own that visitors never see. */
+    protected function pageSectionMark(string $key): string
+    {
+        return DemoFingerprint::KEY . ':' . $key;
+    }
+
+    protected function isUntouchedPageSection(Page $page, WidgetAsset $placement): bool
+    {
+        $key = data_get($placement->meta, 'demo_page_asset_key');
+        $title = data_get($placement->meta, 'title');
+
+        if (is_string($key) && DemoFingerprint::matches($page, $this->pageSectionContent($placement), $this->pageSectionMark($key))) {
+            return true;
+        }
+
+        KeptRecords::noteItem($placement, is_string($title) ? sprintf('%s (%s)', $title, $page->name) : $page->name);
+
+        return false;
+    }
+
+    /** @return array<string, mixed> */
+    protected function pageSectionContent(WidgetAsset $placement): array
+    {
+        $asset = $placement->asset()->first();
+
+        return [
+            ...$placement->only(['asset_type', 'asset_id', 'order', 'meta']),
+            'section' => $asset instanceof Model ? [
+                ...$asset->only(['name', 'order', 'meta', 'visible_from', 'visible_until']),
+                'translations' => $this->translationsFor($asset)->orderBy('language_id')->get()
+                    ->map(static fn (Model $translation): array => $translation->only(['language_id', 'title', 'content', 'meta']))
+                    ->all(),
+            ] : null,
+        ];
     }
 
     /**
@@ -490,6 +548,14 @@ abstract class BaseDemoCreator
     protected function demoPageAssetDefinitions(string $name): array
     {
         $name = $this->canonicalDemoPageName($name);
+        $section = WorkspaceDemoPages::section($name);
+
+        if ($section !== null) {
+            return [[
+                'key' => Str::slug($name) . '-' . $section['variant'],
+                ...$section,
+            ]];
+        }
 
         $definitions = [
             'Services' => [
@@ -515,41 +581,6 @@ abstract class BaseDemoCreator
                     ['label' => '03', 'title' => 'Build package-owned surfaces', 'copy' => 'Keep Blade, render data, cache, and tests close to the package that owns the behaviour.'],
                     ['label' => '04', 'title' => 'Verify public output', 'copy' => 'Check anonymous rendering, navigation, search, SEO, and visual regressions before handover.'],
                 ],
-            ],
-            'Pricing' => [
-                'variant' => 'pricing-matrix',
-                'layout' => 'pricing-matrix',
-                'eyebrow' => 'Commercial model',
-                'title' => 'Pricing built around risk, support, and delivery clarity',
-                'intro' => 'An editorial pricing surface with plan cards, implementation guardrails, migration confidence, and support paths separated clearly.',
-                'items' => [
-                    ['label' => 'Developer', 'title' => 'GBP 0', 'copy' => 'For evaluation, prototypes, and local proof-of-concept work.'],
-                    ['label' => 'Agency', 'title' => 'GBP 99', 'copy' => 'For production delivery with commercial support and implementation confidence.'],
-                    ['label' => 'Enterprise', 'title' => 'Custom', 'copy' => 'For governed estates, multi-site publishing, and dedicated support paths.'],
-                ],
-                'steps' => [
-                    ['label' => 'Support', 'title' => 'Response model', 'copy' => 'Pick a support level separately from implementation scope.'],
-                    ['label' => 'Migration', 'title' => 'Import confidence', 'copy' => 'Add migration help when source data and redirects need proof.'],
-                    ['label' => 'Delivery', 'title' => 'Scoped change', 'copy' => 'Commercial changes are priced before implementation work starts.'],
-                ],
-            ],
-            'Resources' => [
-                'variant' => 'resources-library',
-                'layout' => 'resources-library',
-                'eyebrow' => 'Resource library',
-                'title' => 'Resource library for Capell builders',
-                'intro' => 'A dense editorial library with featured guidance, category filters, implementation references, and a toolkit CTA.',
-                'filters' => ['All resources', 'Architecture', 'Migration', 'Publishing', 'Theme systems'],
-                'items' => [
-                    ['label' => 'Featured guide', 'title' => 'Scaling Laravel CMS architecture for 1M+ records', 'copy' => 'A dense implementation note on content modelling, search, cache invalidation, and public rendering at scale.'],
-                    ['label' => 'Migration', 'title' => 'Designing imports editors can trust', 'copy' => 'Validate source rows, preserve redirects, and keep rejected records explainable.'],
-                    ['label' => 'Publishing', 'title' => 'Approval workflows without admin leakage', 'copy' => 'Keep draft tooling private while public pages stay clean and cacheable.'],
-                    ['label' => 'Theme systems', 'title' => 'Package-owned frontend rendering', 'copy' => 'Build reusable public surfaces without coupling them to Filament screens.'],
-                    ['label' => 'Architecture', 'title' => 'Layout containers that stack predictably', 'copy' => 'Use explicit regions, ordering, and responsive constraints so sidebars become clean mobile sections.'],
-                    ['label' => 'Publishing', 'title' => 'Preview discipline for content teams', 'copy' => 'Give editors confidence without letting preview URLs or authoring state leak into public output.'],
-                    ['label' => 'Migration', 'title' => 'Redirect evidence for legacy estates', 'copy' => 'Pair imported content with route checks, rejected row reports, and cache-safe publishing decisions.'],
-                ],
-                'cta' => ['label' => 'Plan a rollout', 'href' => '/contact'],
             ],
             'Team' => [
                 'variant' => 'team-capability',
@@ -623,20 +654,6 @@ abstract class BaseDemoCreator
                     ['label' => 'Question', 'title' => 'Can editors still update the copy?', 'copy' => 'Yes. Saved page content renders before the template-specific proof modules.'],
                 ],
             ],
-            'Contact' => [
-                'variant' => 'contact-routing',
-                'layout' => 'contact-routing',
-                'eyebrow' => 'Contact',
-                'title' => 'Start the right conversation',
-                'intro' => 'Tell us what you are planning, fixing, moving, or partnering on. One governed contact page routes project scoping, technical support, migrations, and partnerships to the right Capell team.',
-                'items' => [
-                    ['label' => 'Project scoping', 'title' => 'New implementations', 'copy' => 'Plan content models, package boundaries, layouts, and launch checks before the build starts.'],
-                    ['label' => 'Support', 'title' => 'Existing site help', 'copy' => 'Route production issues, editor workflow questions, and package troubleshooting to the right owner.'],
-                    ['label' => 'Migration planning', 'title' => 'Move from legacy CMSs', 'copy' => 'Map pages, redirects, media, structured fields, and verification work into a clear migration path.'],
-                    ['label' => 'Partnerships', 'title' => 'Agency and technology work', 'copy' => 'Discuss delivery partnerships, packaged integrations, and repeatable theme or content operations.'],
-                ],
-                'cta' => ['label' => 'Use the contact form', 'href' => '#contact-static-form-title'],
-            ],
         ];
 
         if (in_array($name, self::StandardFooterPageNames, true)) {
@@ -704,7 +721,7 @@ abstract class BaseDemoCreator
             'Project Detail' => ['capell-demo-project-detail', 'Capell Demo Project Detail', true],
             'Blog' => ['capell-demo-blog', 'Capell Demo Blog', true],
             'Home, Buildings and Architecture' => ['capell-demo-single-post', 'Capell Demo Single Post', true],
-            'Resources' => ['capell-demo-resources', 'Capell Demo Resources', true],
+            WorkspaceDemoPages::GOOD_TO_KNOW => ['capell-demo-good-to-know', 'Capell Demo Good to know', true],
             'Platform Architecture' => ['capell-demo-platform-architecture', 'Capell Demo Platform Architecture', true],
             'Compliance' => ['capell-demo-compliance-location', 'Capell Demo Compliance Location', true],
             'Sustainability' => ['capell-demo-sustainability-location', 'Capell Demo Sustainability Location', true],
@@ -722,8 +739,8 @@ abstract class BaseDemoCreator
         }
 
         if (in_array($name, self::StandardFooterPageNames, true)) {
-            return $this->layoutModel::query()->firstOrCreate(
-                ['key' => 'footer-standard'],
+            return InstalledRecord::layout(
+                'footer-standard',
                 [
                     'name' => 'Footer Standard',
                     'group' => 'default',
@@ -751,6 +768,10 @@ abstract class BaseDemoCreator
             return null;
         }
 
+        $contactForm = CapellCore::isPackageInstalled(self::FormBuilderPackage)
+            ? Widget::query()->firstWhere('key', 'contact-form')
+            : null;
+
         $attributes = [
             'name' => 'Contact Standalone',
             'group' => 'default',
@@ -761,28 +782,22 @@ abstract class BaseDemoCreator
                     ],
                     'widgets' => [
                         ['widget_key' => 'breadcrumbs'],
-                    ],
-                ],
-                'contact-copy' => [
-                    'meta' => [
-                        'colspan' => 12,
-                        'spacing' => 'lg',
-                        'html_class' => 'capell-demo-contact-copy-column',
-                    ],
-                    'widgets' => [
+                        // The sections of a page are stored for its main area, and show nowhere else.
                         ['widget_key' => $demoPageContentWidget->key],
                     ],
                 ],
-                'bottom-banner' => [
-                    'meta' => [
-                        'colspan' => 12,
-                        'spacing' => 'none',
-                        'container' => 'full',
+                ...($contactForm instanceof Widget ? [
+                    'contact-form' => [
+                        'meta' => [
+                            'colspan' => 8,
+                            'spacing' => 'lg',
+                            'padding' => ['lg'],
+                        ],
+                        'widgets' => [
+                            ['widget_key' => $contactForm->key],
+                        ],
                     ],
-                    'widgets' => [
-                        ['widget_key' => $pageBottomBannerWidget->key],
-                    ],
-                ],
+                ] : []),
             ],
             'meta' => [
                 'description' => 'A standalone contact layout without child or latest-page rails.',
@@ -791,17 +806,14 @@ abstract class BaseDemoCreator
             'status' => true,
         ];
 
-        $layout = $this->layoutModel::query()->firstOrCreate(['key' => 'contact-standalone'], $attributes);
-        $layout->forceFill($attributes)->save();
-
-        return $layout;
+        return InstalledRecord::layout('contact-standalone', $attributes);
     }
 
     protected function demoPageLayout(string $key, string $name, bool $withBreadcrumbs, bool $withHero): Layout
     {
         $demoPageContentWidget = $this->ensureDemoPageContentWidget();
         $pageBottomBannerWidget = $this->ensurePageBottomBannerWidget();
-        $heroWidget = $withHero ? CreateHeroWidgetAction::run('demo-page-hero', 'Demo Page Hero', 'small') : null;
+        $heroWidget = $withHero ? $this->ensureDemoPageHeroWidget() : null;
         $shouldShowBottomBanner = in_array($key, ['capell-demo-single-post', 'capell-demo-platform-architecture'], true);
 
         $widgets = $withBreadcrumbs
@@ -856,10 +868,16 @@ abstract class BaseDemoCreator
             'status' => true,
         ];
 
-        $layout = $this->layoutModel::query()->firstOrCreate(['key' => $key], $attributes);
-        $layout->forceFill($attributes)->save();
+        return InstalledRecord::layout($key, $attributes);
+    }
 
-        return $layout;
+    protected function ensureDemoPageHeroWidget(): Widget
+    {
+        $widget = Widget::query()->firstWhere('key', 'demo-page-hero');
+
+        return $widget instanceof Widget && ! InstalledRecord::mayWrite($widget)
+            ? $widget
+            : DB::transaction(static fn (): Widget => SampleWidget::record(CreateHeroWidgetAction::run('demo-page-hero', 'Demo Page Hero', 'small', ['color' => 'light'])));
     }
 
     protected function ensureContactFormIntegration(Site $site): void
@@ -881,8 +899,8 @@ abstract class BaseDemoCreator
                 'handle' => 'contact',
             ],
             [
-                'name' => 'Contact',
-                'description' => 'Public contact form for Capell enquiries.',
+                'name' => 'Send us a message',
+                'description' => 'Tell us the day you have in mind, and how many of you there are.',
                 'schema' => [
                     [
                         'key' => 'name',
@@ -899,14 +917,14 @@ abstract class BaseDemoCreator
                     ],
                     [
                         'key' => 'topic',
-                        'label' => 'What can we help with?',
+                        'label' => 'What is it about?',
                         'type' => 'select',
                         'required' => true,
                         'options' => [
-                            'cms-project' => 'CMS project',
-                            'migration' => 'Migration',
-                            'integration' => 'Package integration',
-                            'support' => 'Support',
+                            'visit' => 'A look round',
+                            'desk' => 'A desk',
+                            'room' => 'A meeting room',
+                            'other' => 'Something else',
                         ],
                     ],
                     [
@@ -922,9 +940,10 @@ abstract class BaseDemoCreator
                     ],
                 ],
                 'settings' => [
-                    'success_message' => 'Thanks, your message has been sent.',
+                    'success_message' => 'Thank you. We will reply today, or on the next day we are open.',
                     'store_submissions' => true,
-                    'notification_email' => 'hello@capell.app',
+                    // Nobody in particular: whoever runs the site chooses where its messages go.
+                    'notification_email' => null,
                     'collect_ip_address' => true,
                     'collect_user_agent' => true,
                 ],
@@ -945,9 +964,10 @@ abstract class BaseDemoCreator
             return;
         }
 
-        Widget::query()->updateOrCreate(
-            ['key' => 'contact-form'],
-            [
+        $widget = Widget::query()->firstOrNew(['key' => 'contact-form']);
+
+        if (InstalledRecord::mayWrite($widget, InstalledRecord::SETUP)) {
+            InstalledRecord::record($widget->forceFill([
                 'name' => 'Contact form',
                 'blueprint_id' => $widgetType->getKey(),
                 'component' => 'capell-form-builder::widget.form',
@@ -957,8 +977,8 @@ abstract class BaseDemoCreator
                     'form_handle' => 'contact',
                 ],
                 'status' => true,
-            ],
-        );
+            ]), InstalledRecord::SETUP);
+        }
     }
 
     protected function createHomepageBladeWidget(string $key, string $name): Widget
@@ -978,20 +998,29 @@ abstract class BaseDemoCreator
             ],
         ];
 
-        $widget = Widget::query()->firstOrCreate(['key' => $key], $attributes);
-        $widget->forceFill($attributes)->save();
+        $widget = Widget::query()->firstOrNew(['key' => $key]);
 
-        foreach (Site::getDefault()->languages ?? [] as $language) {
-            $widget->translations()->updateOrCreate(
-                ['language_id' => $language->id],
-                [
-                    'title' => null,
-                    'content' => null,
-                ],
-            );
+        if (! InstalledRecord::mayWrite($widget)) {
+            return $widget;
         }
 
-        return $widget;
+        // As one step: a section that stopped halfway would count as changed for good.
+        return DB::transaction(function () use ($widget, $attributes): Widget {
+            $widget->forceFill($attributes)->save();
+
+            foreach (Site::getDefault()->languages ?? [] as $language) {
+                $widget->translations()->updateOrCreate(
+                    ['language_id' => $language->id],
+                    [
+                        'title' => null,
+                        'content' => null,
+                    ],
+                );
+            }
+
+            // Recorded after each step, so that the next step can tell a section it may write from one that was left alone.
+            return SampleWidget::record($widget);
+        });
     }
 
     protected function homepageBladeWidgetType(): Blueprint
@@ -1040,20 +1069,28 @@ abstract class BaseDemoCreator
             'status' => true,
         ];
 
-        $widget = Widget::query()->firstOrCreate(['key' => 'page-bottom-banner'], $attributes);
-        $widget->forceFill($attributes)->save();
+        $widget = Widget::query()->firstOrNew(['key' => 'page-bottom-banner']);
 
-        foreach (Site::getDefault()->languages ?? [] as $language) {
-            $widget->translations()->updateOrCreate(
-                ['language_id' => $language->id],
-                [
-                    'title' => $attributes['meta']['title'],
-                    'content' => '<p>' . e($attributes['meta']['copy']) . '</p>',
-                ],
-            );
+        if (! InstalledRecord::mayWrite($widget)) {
+            return $widget;
         }
 
-        return $widget;
+        // As one step: a section that stopped halfway would count as changed for good.
+        return DB::transaction(function () use ($widget, $attributes): Widget {
+            $widget->forceFill($attributes)->save();
+
+            foreach (Site::getDefault()->languages ?? [] as $language) {
+                $widget->translations()->updateOrCreate(
+                    ['language_id' => $language->id],
+                    [
+                        'title' => $attributes['meta']['title'],
+                        'content' => '<p>' . e($attributes['meta']['copy']) . '</p>',
+                    ],
+                );
+            }
+
+            return SampleWidget::record($widget);
+        });
     }
 
     /**
@@ -1077,7 +1114,7 @@ abstract class BaseDemoCreator
             'show_hero' => ! $withoutHero,
             'hero_style' => match ($name) {
                 'Homepage 2' => 'immersive',
-                'About Us', 'Services', 'Team', 'Testimonials', 'Projects', 'Blog', 'Resources', 'Pricing' => 'compact',
+                'About Us', 'Services', 'Team', 'Testimonials', 'Projects', 'Blog', WorkspaceDemoPages::GOOD_TO_KNOW, 'Pricing' => 'compact',
                 default => 'default',
             },
             'hero_asset_source' => 'mixed',
@@ -1111,7 +1148,11 @@ abstract class BaseDemoCreator
             return null;
         }
 
-        return '<p>' . e((string) str($content)->stripTags()->before('.')->append('.')->limit(170)) . '</p>';
+        // Only beside the English words of the page: a page in another language opens with its own first sentence.
+        $written = $content === $this->demoPageContent($name, 'en') ? WorkspaceDemoPages::opening($name) : null;
+        $opening = $written ?? (string) str($content)->stripTags()->before('.')->append('.')->limit(170);
+
+        return '<p>' . e($opening) . '</p>';
     }
 
     protected function demoPageSummary(string $name): ?string
@@ -1131,6 +1172,7 @@ abstract class BaseDemoCreator
             'faq' => 'FAQ',
             'home, buildings and architecture' => 'Platform Architecture',
             'platform architecture' => 'Platform Architecture',
+            'good to know' => WorkspaceDemoPages::GOOD_TO_KNOW,
             default => $name,
         };
     }
@@ -1146,10 +1188,6 @@ abstract class BaseDemoCreator
                 'This service-led homepage variation keeps the same Capell content model while changing the public layout rhythm.',
                 'Use it to see how a hero, proof modules, route links, and service calls to action can be rearranged without storing designed markup in content.',
             ],
-            'Contact' => [
-                'Send a message about your CMS project, migration, integration work, or support needs.',
-                'The layout separates introduction copy, routing cards, and form fields so qualification can change without rebuilding the template.',
-            ],
             'Services' => [
                 'Implementation services cover content modelling, migration paths, layout architecture, package boundaries, and launch verification.',
                 'The public page combines a split intro, service cards, proof metrics, and a process timeline while this saved content stays deliberately portable.',
@@ -1161,10 +1199,6 @@ abstract class BaseDemoCreator
             'FAQ' => [
                 'This page intentionally works without a large hero image.',
                 'It proves Capell can render saved page copy, accordion content, and support guidance in a calmer page template.',
-            ],
-            'Pricing' => [
-                'Choose the Capell access and support model that fits your team without hiding implementation risk inside a generic monthly plan.',
-                'Plan cards, support notes, migration confidence, and delivery guardrails stay on this route so the homepage can remain compact and focused.',
             ],
             'Testimonials' => [
                 'Customer proof should connect outcomes to the delivery model behind them.',
@@ -1194,10 +1228,6 @@ abstract class BaseDemoCreator
                 'A productized Capell implementation gives teams a production CMS foundation, migration confidence, and a clear handover path.',
                 'This child page shows how scope, timeline, risk, and pricing evidence can sit under the main Pricing page as a dedicated layout widget.',
             ],
-            'Resources' => [
-                'Guides, architecture notes, launch checklists, and developer references for teams building Laravel and Filament CMS platforms with Capell.',
-                'The resource hub teaches the CMS pattern: featured content, filters, category cards, latest resources, and toolkit CTA are separate sections.',
-            ],
             'Compliance' => [
                 'Compliance pages keep regional obligations, policy owners, review cadence, and evidence links close to the local publishing workflow.',
                 'Use this child page to prove location content is structured, governed, and reusable.',
@@ -1215,11 +1245,13 @@ abstract class BaseDemoCreator
             ];
         }
 
-        if (! array_key_exists($name, $content)) {
+        $paragraphs = $content[$name] ?? WorkspaceDemoPages::paragraphs($name);
+
+        if ($paragraphs === []) {
             return null;
         }
 
-        return collect($content[$name])
+        return collect($paragraphs)
             ->map(fn (string $paragraph): string => sprintf('<p>%s</p>', e($paragraph)))
             ->implode("\n");
     }

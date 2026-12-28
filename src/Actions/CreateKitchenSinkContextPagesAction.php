@@ -11,8 +11,8 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Creator\PageCreator;
 use Capell\DemoKit\Support\DemoMediaMetadata;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -40,7 +40,10 @@ final class CreateKitchenSinkContextPagesAction
             ->all());
 
         foreach ($pages as $index => $page) {
-            $this->ensureDemoMedia($page, $this->imageNameForIndex($index + 1));
+            if (InstalledRecord::mayWrite($page)) {
+                $this->ensureDemoMedia($page, $this->imageNameForIndex($index + 1));
+            }
+
             SetupPageUrlsAction::run($page);
         }
 
@@ -84,8 +87,7 @@ final class CreateKitchenSinkContextPagesAction
      */
     private function createPage(Site $site, Layout $layout, EloquentCollection $languages, Page $parentPage, array $data): Page
     {
-        /** @var Page $page */
-        $page = resolve(PageCreator::class)->createPage([
+        $page = WriteDemoPageAction::run([
             'name' => $data['name'],
             'layout_id' => $layout->getKey(),
             'type_key' => PageTypeEnum::Default,
@@ -95,7 +97,9 @@ final class CreateKitchenSinkContextPagesAction
             'translations' => $this->translations($languages, $data),
         ], $site, $languages);
 
-        $page->forceFill(['order' => $data['order']])->save();
+        if (InstalledRecord::mayWrite($page)) {
+            $page->forceFill(['order' => $data['order']])->save();
+        }
 
         return $page->refresh();
     }

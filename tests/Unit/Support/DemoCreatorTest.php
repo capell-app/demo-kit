@@ -25,8 +25,10 @@ use Capell\LayoutBuilder\Models\WidgetAsset;
 use Capell\LayoutBuilder\Support\CapellLayoutBuilderManager;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
 use Capell\LayoutBuilder\Support\Loader\LayoutLoader;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -452,7 +454,8 @@ it('can edit every demo kit creator widget through Filament without losing creat
     foreach (demoKitWidgetCreatorCases($fixture) as $method => $createWidget) {
         $widget = $createWidget()->refresh()->loadMissing(['translations', 'assets', 'media', 'blueprint']);
         $originalMeta = $widget->meta;
-        $originalAdmin = $widget->admin;
+        // The record of what the demo wrote is not the creator's data: an edited widget is no longer the demo's.
+        $originalAdmin = Arr::except($widget->admin ?? [], 'demo_fingerprint');
         $originalAssetIds = $widget->assets->pluck('id')->sort()->values()->all();
         $originalMediaIds = $widget->media->pluck('id')->sort()->values()->all();
         $existingTranslation = $widget->translations->firstWhere('language_id', $language->getKey());
@@ -513,7 +516,9 @@ it('can edit every demo kit creator widget through Filament without losing creat
             }
         }
 
-        if (is_array($originalAdmin) && $originalAdmin !== []) {
+        expect(SampleWidget::is($editedWidget))->toBeFalse($method);
+
+        if ($originalAdmin !== []) {
             expect($editedWidget->admin)->toMatchArray($originalAdmin, $method . ':admin');
         }
 
@@ -649,7 +654,7 @@ it('keeps support pages without heroes on content-only layouts', function (): vo
         ->and($page->layout?->widgets)->not->toContain('hero')
         ->and($page->layout?->widgets)->toContain('demo-page-content')
         ->and($page->translation?->getMeta('hero'))->toBeNull()
-        ->and($page->translation?->getMeta('hero_title'))->toBe('Faq');
+        ->and($page->translation?->getMeta('hero_title'))->toBe('FAQ');
 });
 
 it('uses a custom hero image layout for pricing', function (): void {
@@ -688,7 +693,7 @@ it('seeds distinct page scoped assets for reusable demo page content widget', fu
     $pages = [
         'Services' => 'services-workbench',
         'Pricing' => 'pricing-matrix',
-        'Resources' => 'resources-library',
+        'Good to know' => 'faq-support',
         'FAQ' => 'faq-support',
         'Contact' => 'contact-routing',
     ];
@@ -718,7 +723,7 @@ it('seeds distinct page scoped assets for reusable demo page content widget', fu
     }
 });
 
-it('seeds uniform contact routing content for designed contact pages', function (): void {
+it('seeds the address, the hours and two ways to get in touch on the contact page', function (): void {
     $page = createDemoAssetPage('Contact');
     $widget = Widget::query()->where('key', 'demo-page-content')->firstOrFail();
 
@@ -733,10 +738,8 @@ it('seeds uniform contact routing content for designed contact pages', function 
 
     expect($assetMeta['variant'] ?? null)->toBe('contact-routing')
         ->and($asset->asset)->toBeInstanceOf(Section::class)
-        ->and($assetMeta['title'] ?? null)->toBe('Start the right conversation')
-        ->and($assetMeta['items'] ?? [])->toContain(['label' => 'Project scoping', 'title' => 'New implementations', 'copy' => 'Plan content models, package boundaries, layouts, and launch checks before the build starts.'])
-        ->and($assetMeta['items'] ?? [])->toContain(['label' => 'Migration planning', 'title' => 'Move from legacy CMSs', 'copy' => 'Map pages, redirects, media, structured fields, and verification work into a clear migration path.'])
-        ->and($assetMeta['items'] ?? [])->toContain(['label' => 'Partnerships', 'title' => 'Agency and technology work', 'copy' => 'Discuss delivery partnerships, packaged integrations, and repeatable theme or content operations.']);
+        ->and($assetMeta['title'] ?? null)->toBe('Come and see us')
+        ->and(data_get($assetMeta, 'items.*.title'))->toBe(['12 Mill Street, Aldermere', 'Monday to Friday', '01632 960144', 'hello@tanyard.example']);
 });
 
 it('keeps seeded demo page assets idempotent and preserves editor assets', function (): void {

@@ -46,12 +46,12 @@
                 background-color: rgb(2 6 23);
             }
 
-            .dark .capell-widget-homepage-section :where(article, div, a, button)[class*='bg-white'],
+            .dark .capell-widget-homepage-section :where(article, div, ol, a, button)[class*='bg-white'],
             .dark .capell-widget-homepage-section :where(article, div, a, button)[class*='bg-slate-50'] {
                 background-color: rgb(15 23 42 / 0.84);
             }
 
-            .dark .capell-widget-homepage-section :where(article, div, a, button)[class*='border-slate'],
+            .dark .capell-widget-homepage-section :where(article, div, ol, li, a, button)[class*='border-slate'],
             .dark .capell-widget-homepage-section :where(article, div, a, button)[class*='border-[#'] {
                 border-color: rgb(255 255 255 / 0.12);
             }
@@ -61,14 +61,27 @@
                 color: rgb(248 250 252);
             }
 
-            .dark .capell-widget-homepage-section :where(p, span)[class*='text-slate-600'] {
+            .dark .capell-widget-homepage-section :where(p, span, em)[class*='text-slate-500'],
+            .dark .capell-widget-homepage-section :where(p, span, em)[class*='text-slate-600'] {
                 color: rgb(203 213 225);
+            }
+
+            /* The hero keeps a light background in dark mode, and a number on its own light plate keeps the dark blue. */
+            .dark
+                .capell-widget-homepage-section
+                :where(p, span, strong)[class*='text-[#315f8f]']:not([class*='bg-']):not(.capell-home-hero-grid *) {
+                color: rgb(143 184 224);
+            }
+
+            /* Without its background the hero stands on the dark section. */
+            .dark .capell-home-hero-grid[data-plain] .capell-home-hero-copy > :is(h1, p) {
+                color: rgb(248 250 252);
             }
 
             .capell-home-hero-grid {
                 display: grid;
                 gap: 2.5rem;
-                padding-widget: 3rem;
+                padding-block: 2.5rem 3rem;
             }
 
             .widget-capell-home-hero-command-center .hero-background,
@@ -89,14 +102,15 @@
                 background: #e8eff6;
                 background: color-mix(in srgb, var(--theme-primary, #315f8f) 12%, var(--theme-surface, #ffffff));
                 color: #24496f;
-                color: color-mix(in srgb, var(--theme-primary, #315f8f) 78%, var(--theme-foreground, #1a1c1b));
+                color: color-mix(in srgb, var(--theme-primary, #315f8f) 30%, var(--theme-foreground, #1a1c1b));
             }
 
+            /* The theme's surface colour stays the light one in dark mode, so the dark plate brings its own. */
             .dark .capell-home-hero-highlight {
                 border-color: #7895b3;
                 border-color: color-mix(in srgb, var(--theme-primary, #315f8f) 52%, #ffffff);
                 background: #172a3d;
-                background: color-mix(in srgb, var(--theme-primary, #315f8f) 32%, var(--theme-surface, #020617));
+                background: color-mix(in srgb, var(--theme-primary, #315f8f) 32%, #020617);
                 color: #e7f0f8;
                 color: color-mix(in srgb, var(--theme-primary, #315f8f) 30%, #ffffff);
             }
@@ -139,6 +153,7 @@
                            gap: 0.45rem;
                            justify-content: center;
                            position: static;
+                           width: auto;
                        }
 
                        .capell-home-hero-carousel-controls .swiper-pagination-bullet {
@@ -204,7 +219,7 @@
                            .capell-home-hero-grid {
                                align-items: center;
                                grid-template-columns: minmax(0, 0.82fr) minmax(30rem, 1.18fr);
-                               padding-widget: 3.5rem 4rem;
+                               padding-block: 3.5rem 4rem;
                            }
 
                            .capell-home-hero-title {
@@ -239,7 +254,10 @@
                 />
             @endif
 
-            <div class="capell-home-hero-grid relative z-10">
+            <div
+                class="capell-home-hero-grid relative z-10"
+                @if (! $capellHeroBackground?->enabled) data-plain @endif
+            >
                 <section class="capell-home-hero-copy grid gap-6">
                     <p class="text-xs font-extrabold tracking-[0.08em] text-[#315f8f] uppercase">
                         {{ $homepageText('eyebrow') }}
@@ -327,34 +345,39 @@
                             @endforeach
                         </div>
                     </div>
+                    {{-- One dot for each picture. The slider draws its own over them, so nothing moves when it starts. --}}
                     <div
-                        class="capell-home-hero-carousel-controls border-t border-[#e1e5eb] bg-[#fbfaf7] px-4 py-3"
+                        class="capell-home-hero-carousel-controls flex items-center justify-between gap-3 border-t border-[#e1e5eb] bg-[#fbfaf7] px-4 py-3 text-[#1a1c1b]"
                         data-carousel-controls="{{ $heroCarouselId }}"
                     >
                         <div
                             class="swiper-pagination"
                             aria-label="{{ $homepageText('pagination_label') }}"
-                        ></div>
+                        >
+                            @foreach ($heroSlides as $slide)
+                                <span
+                                    @class(['swiper-pagination-bullet', 'swiper-pagination-bullet-active' => $loop->first])
+                                ></span>
+                            @endforeach
+                        </div>
                     </div>
                 </section>
             </div>
             @break
         @case ('capell-home-proof-strip')
             <div
-                class="[&::-webkit-scrollbar]:hidden flex snap-x [scrollbar-width:none] gap-4 overflow-x-auto py-4 md:grid md:grid-cols-4 md:gap-0 md:overflow-visible"
+                class="grid grid-cols-2 py-4 md:grid-cols-4"
                 aria-label="{{ $homepageText('label') }}"
             >
                 @foreach ($homepageItems('metrics') as $metric)
-                    <div
-                        class="min-w-full snap-start border border-slate-200 bg-white p-5 md:min-w-0"
-                    >
+                    <div class="border border-slate-200 bg-white p-5">
                         <strong
-                            class="widget font-['Manrope','Inter',system-ui,sans-serif] text-4xl leading-none font-extrabold text-[#315f8f]"
+                            class="block font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#315f8f] md:text-4xl"
                         >
                             {{ $metric['value'] ?? '' }}
                         </strong>
                         <span
-                            class="widget mt-2 text-sm font-bold text-slate-600"
+                            class="mt-2 block text-sm font-bold text-slate-600"
                         >
                             {{ $metric['label'] ?? '' }}
                         </span>
@@ -364,33 +387,33 @@
             @break
         @case ('capell-home-demo-showcase')
             <div class="grid gap-6 py-10 md:py-14">
-                <div class="max-w-3xl">
-                    <p class="text-xs font-extrabold tracking-[0.08em] text-[#315f8f] uppercase">
-                        {{ $homepageText('eyebrow') }}
-                    </p>
-                    <h2
-                        class="mt-3 max-w-[18ch] font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-[1.08] font-extrabold text-balance text-slate-950 md:text-5xl"
+                <div class="grid gap-6 lg:grid-cols-2 lg:items-center">
+                    <div>
+                        <p class="text-xs font-extrabold tracking-[0.08em] text-[#315f8f] uppercase">
+                            {{ $homepageText('eyebrow') }}
+                        </p>
+                        <h2
+                            class="mt-3 max-w-[18ch] font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-[1.08] font-extrabold text-balance text-slate-950 md:text-5xl"
+                        >
+                            {{ $homepageText('heading') }}
+                        </h2>
+                        <p class="mt-4 text-lg leading-8 text-slate-600">{{ $homepageText('copy') }}</p>
+                    </div>
+                    <div
+                        class="overflow-hidden rounded-lg border border-slate-200 bg-white p-2"
                     >
-                        {{ $homepageText('heading') }}
-                    </h2>
-                    <p class="mt-4 text-lg leading-8 text-slate-600">{{ $homepageText('copy') }}</p>
+                        <x-capell::image-source
+                            :image="$widget->getMeta('image_source')"
+                            alt="{{ $homepageText('image_alt') }}"
+                            class="w-full object-cover"
+                            style="height: 18rem"
+                        />
+                    </div>
                 </div>
-                <div
-                    class="overflow-hidden rounded-lg border border-slate-200 bg-white p-2"
-                >
-                    <x-capell::image-source
-                        :image="$widget->getMeta('image_source')"
-                        alt="{{ $homepageText('image_alt') }}"
-                        class="w-full object-cover"
-                        style="height: 18rem"
-                    />
-                </div>
-                <div
-                    class="[&::-webkit-scrollbar]:hidden flex snap-x [scrollbar-width:none] gap-4 overflow-x-auto pb-3 md:grid md:grid-cols-3 md:overflow-visible md:pb-0"
-                >
+                <div class="grid gap-4 md:grid-cols-3">
                     @foreach ($homepageItems('cards') as $card)
                         <article
-                            class="min-w-full snap-start rounded-lg border border-slate-200 bg-white p-5 md:min-w-0 md:p-6"
+                            class="rounded-lg border border-slate-200 bg-white p-5 md:p-6"
                         >
                             <p class="text-xs font-extrabold tracking-[0.08em] text-[#315f8f] uppercase">
                                 {{ $card['eyebrow'] ?? '' }}
@@ -653,7 +676,7 @@
                             class="min-w-full snap-start rounded-lg border border-slate-200 bg-white p-5 md:min-w-0 md:p-6"
                         >
                             <strong>{{ $card['title'] ?? '' }}</strong>
-                            <span class="widget mt-3 text-slate-600">
+                            <span class="mt-3 block text-slate-600">
                                 {{ $card['copy'] ?? '' }}
                             </span>
                         </div>
@@ -677,12 +700,12 @@
                     <p class="mt-4 text-lg leading-8 text-slate-600">{{ $homepageText('copy') }}</p>
                 </div>
                 <ol
-                    class="[&::-webkit-scrollbar]:hidden flex snap-x [scrollbar-width:none] gap-4 overflow-x-auto rounded-lg border border-slate-200 bg-white md:grid md:grid-cols-4 md:gap-0 md:overflow-visible"
+                    class="grid rounded-lg border border-slate-200 bg-white md:grid-cols-4"
                 >
                     @foreach ($homepageItems('steps') as $step)
                         <li
                             @class([
-                            'grid min-w-full snap-start gap-2 p-5 md:min-w-0',
+                            'grid content-start gap-2 p-5',
                             'border-b border-slate-200 md:border-r md:border-b-0' => ! $loop->last,
                         ])
                         >
@@ -711,12 +734,12 @@
                             {{ $item['eyebrow'] ?? '' }}
                         </span>
                         <strong
-                            class="widget mt-3 text-xl leading-tight font-extrabold"
+                            class="mt-3 block text-xl leading-tight font-extrabold"
                         >
                             {{ $item['title'] ?? '' }}
                         </strong>
                         <em
-                            class="widget mt-4 text-sm font-bold text-slate-600 not-italic"
+                            class="mt-4 block text-sm font-bold text-slate-600 not-italic"
                         >
                             {{ $item['cta'] ?? '' }}
                         </em>
@@ -738,6 +761,12 @@
                         {{ $homepageText('heading') }}
                     </h2>
                     <p class="mt-4 max-w-3xl text-base leading-7 text-slate-300">{{ $homepageText('copy') }}</p>
+                    {{-- Read from what is stored: a page made before this line had a place must not get it. --}}
+                    @if (filled(data_get($rawHomepageContent, 'note')))
+                        <p class="mt-6 max-w-3xl text-sm leading-6 text-slate-400">
+                            {{ data_get($rawHomepageContent, 'note') }}
+                        </p>
+                    @endif
                 </div>
                 <a
                     class="inline-flex min-h-12 items-center justify-center rounded-lg border border-[#315f8f] bg-[#315f8f] px-5 font-extrabold text-white no-underline hover:bg-[#24496f]"

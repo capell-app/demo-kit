@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Jobs;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Core\Models\Site;
 use Capell\DemoKit\Actions\InsertExampleSiteDataAction;
 use Capell\DemoKit\Actions\RedactDemoKitErrorMessageAction;
 use Capell\DemoKit\Models\DemoKitGenerationRun;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -50,11 +52,14 @@ final class RunDemoKitGenerationJob implements ShouldBeUnique, ShouldQueue
         ]);
 
         // Keep the run eligible for retries; only failed() records terminal failure.
-        InsertExampleSiteDataAction::run($run->parameters);
+        $kept = KeptRecords::during(static function () use ($run): void {
+            InsertExampleSiteDataAction::run($run->parameters);
+        });
 
         $run->update([
             'status' => DemoKitGenerationRun::STATUS_COMPLETED,
             'created_content' => $this->createdContent($run),
+            'review' => [...($run->review ?? []), 'kept' => $kept->lines()],
             'finished_at' => now(),
         ]);
     }
@@ -104,7 +109,7 @@ final class RunDemoKitGenerationJob implements ShouldBeUnique, ShouldQueue
                 'name' => $name,
                 'site_id' => $site instanceof Site && is_int($site->getKey()) ? $site->getKey() : null,
                 'url' => $site instanceof Site && is_int($site->getKey())
-                    ? url('/admin/sites/' . $site->getKey() . '/edit')
+                    ? url(AdminPanelEntrypoint::panelPath() . '/sites/' . $site->getKey() . '/edit')
                     : '',
             ];
         }, $names));

@@ -11,6 +11,7 @@ use Capell\DemoKit\Actions\InstallKitchenSinkDemoPageAction;
 use Capell\DemoKit\Console\Commands\Concerns\GuardsAgainstProduction;
 use Capell\DemoKit\Data\DemoSiteGenerationPlanData;
 use Capell\DemoKit\Providers\DemoKitServiceProvider;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -179,9 +180,15 @@ final class FullDemoCommand extends Command
             }
         }
 
-        InstallKitchenSinkDemoPageAction::run();
+        $kept = KeptRecords::during(static function (): void {
+            InstallKitchenSinkDemoPageAction::run();
+        });
 
         $this->info('Full example site data created successfully.');
+
+        foreach ($kept->lines() as $line) {
+            $this->line($line);
+        }
 
         return Command::SUCCESS;
     }

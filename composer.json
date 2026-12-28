@@ -24,10 +24,10 @@
     ],
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^1.0.78",
-        "capell-app/core": "^1.0.92",
+        "capell-app/admin": "^1.0.100",
+        "capell-app/core": "^1.0.100",
         "capell-app/frontend": "^1.0",
-        "capell-app/layout-builder": "^1.0",
+        "capell-app/layout-builder": "^1.0.67",
         "capell-app/theme-foundation": "^1.0",
         "fakerphp/faker": "^1.24.1"
     },

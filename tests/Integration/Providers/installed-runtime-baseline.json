@@ -5,10 +5,10 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "441f2208301346ab8e90b8e06ecb9533195853b1",
+                "commit": "d67b59c28697cf2a2b85cb54118963f304f4e0ec",
                 "providers": {
                     "Providers/ConsoleServiceProvider.php": "e5110f5a76a795ba136addb2b18e9cc5eb0defd965aa732ad9e0bb9ee2f5cead",
-                    "Providers/DemoKitServiceProvider.php": "8ffa6dbe5c16492a4d28f0b2425b11e07cfbc08c1c970dc339a5f1c2a0cb15a1",
+                    "Providers/DemoKitServiceProvider.php": "7e675eb6117df182644b455aae9103b38152cb82d6d5cdaebef96e9d8d062080",
                     "Providers/MigrationMetadataServiceProvider.php": "51e6703b723e82d41fcb88777e51fd541203d04b0136628a026dea00294dc73d"
                 },
                 "configure": null
@@ -64,7 +64,7 @@
                             "capell-home-hero-command-center"
                         ],
                         "health.minimum_media_count": 8,
-                        "health.minimum_widget_count": 8,
+                        "health.minimum_widget_count": 5,
                         "health.placeholder_labels": [
                             "AP Card Grid",
                             "AP Feature List",
@@ -77,10 +77,7 @@
                             "capell-home-hero-command-center",
                             "capell-home-proof-strip",
                             "capell-home-demo-showcase",
-                            "capell-home-demo-widgets-carousel",
-                            "capell-extension-marketplace-showcase",
                             "capell-home-technical-pipeline",
-                            "capell-home-route-split",
                             "capell-home-final-cta"
                         ],
                         "health.widget_asset_minimums": [],
@@ -131,9 +128,6 @@
                     "capell-demo-kit.health.showcase_widget_order.2",
                     "capell-demo-kit.health.showcase_widget_order.3",
                     "capell-demo-kit.health.showcase_widget_order.4",
-                    "capell-demo-kit.health.showcase_widget_order.5",
-                    "capell-demo-kit.health.showcase_widget_order.6",
-                    "capell-demo-kit.health.showcase_widget_order.7",
                     "capell-demo-kit.health.widget_asset_minimums",
                     "capell-demo-kit.kitchen_sink",
                     "capell-demo-kit.kitchen_sink.context_asset_limit",
@@ -286,9 +280,6 @@
                         }
                     },
                     "Capell\\Admin\\Support\\CapellAdminManager": {
-                        "suppressedExtensionPageNavigation": {
-                            "Capell\\DemoKit\\Filament\\Pages\\DemoKitPage": true
-                        },
                         "welcomeTourSteps": {
                             "capell-demo-kit.extensions": [
                                 "Capell\\Admin\\Data\\WelcomeTourStepData",
@@ -398,6 +389,111 @@
                                 ]
                             }
                         }
+                    },
+                    "Capell\\LayoutBuilder\\Support\\OwnSectionWidgetRegistry": {
+                        "components": {
+                            "capell.widget.demo-page-content": true
+                        }
+                    },
+                    "Capell\\LayoutBuilder\\Support\\PublicPageText\\PageTextWidgetRegistry": {
+                        "components": ["capell.widget.demo-page-content"]
+                    },
+                    "Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry": {
+                        "copy": {
+                            "capell-demo-kit.widget.kitchen-sink-livewire-stress": {
+                                "description": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ],
+                                "generated": null,
+                                "icon": "heroicon-o-bolt",
+                                "name": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ],
+                                "words": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ]
+                            },
+                            "capell.widget.demo-page-content": {
+                                "description": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ],
+                                "generated": null,
+                                "icon": "heroicon-o-document-text",
+                                "name": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ],
+                                "words": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ]
+                            },
+                            "capell.widget.homepage-section": {
+                                "description": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ],
+                                "generated": null,
+                                "icon": "heroicon-o-home",
+                                "name": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ],
+                                "words": [
+                                    "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
+                                    "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
+                                    {
+                                        "line": {
+                                            "object": "Closure"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
                     }
                 },
                 "renderables": [
@@ -491,7 +587,7 @@
                             "capell-home-hero-command-center"
                         ],
                         "health.minimum_media_count": 8,
-                        "health.minimum_widget_count": 8,
+                        "health.minimum_widget_count": 5,
                         "health.placeholder_labels": [
                             "AP Card Grid",
                             "AP Feature List",
@@ -504,10 +600,7 @@
                             "capell-home-hero-command-center",
                             "capell-home-proof-strip",
                             "capell-home-demo-showcase",
-                            "capell-home-demo-widgets-carousel",
-                            "capell-extension-marketplace-showcase",
                             "capell-home-technical-pipeline",
-                            "capell-home-route-split",
                             "capell-home-final-cta"
                         ],
                         "health.widget_asset_minimums": [],
@@ -558,9 +651,6 @@
                     "capell-demo-kit.health.showcase_widget_order.2",
                     "capell-demo-kit.health.showcase_widget_order.3",
                     "capell-demo-kit.health.showcase_widget_order.4",
-                    "capell-demo-kit.health.showcase_widget_order.5",
-                    "capell-demo-kit.health.showcase_widget_order.6",
-                    "capell-demo-kit.health.showcase_widget_order.7",
                     "capell-demo-kit.health.widget_asset_minimums",
                     "capell-demo-kit.kitchen_sink",
                     "capell-demo-kit.kitchen_sink.context_asset_limit",

@@ -8,8 +8,11 @@ use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Language;
 use Capell\DemoKit\Support\DemoMediaMetadata;
 use Capell\LayoutBuilder\Models\Widget;
+use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Widgets\SampleWidget;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -37,10 +40,15 @@ final class CreateKitchenSinkVariantWidgetsAction
                 continue;
             }
 
-            /** @var Widget $widget */
-            $widget = Widget::query()->updateOrCreate(
-                ['key' => $entry['widget_key']],
-                [
+            $widget = Widget::query()->firstOrNew(['key' => $entry['widget_key']]);
+
+            if (! InstalledRecord::mayWrite($widget)) {
+                continue;
+            }
+
+            // As one step: a section that stopped halfway would count as changed for good.
+            DB::transaction(function () use ($widget, $sourceWidget, $entry, $languages): void {
+                $widget->forceFill([
                     'name' => sprintf('Kitchen Sink %03d: %s', $entry['stress_index'], $sourceWidget->name),
                     'blueprint_id' => $sourceWidget->blueprint_id,
                     'component' => $sourceWidget->component,
@@ -53,22 +61,24 @@ final class CreateKitchenSinkVariantWidgetsAction
                         'kitchen_sink_source_key' => $entry['source_key'],
                     ],
                     'status' => true,
-                ],
-            );
+                ])->save();
 
-            foreach ($languages as $language) {
-                $widget->translations()->updateOrCreate(
-                    ['language_id' => $language->getKey()],
-                    [
-                        'title' => sprintf('Kitchen Sink %03d: %s', $entry['stress_index'], Str::headline($entry['source_key'])),
-                        'content' => $this->variantContent($entry),
-                    ],
-                );
-            }
+                foreach ($languages as $language) {
+                    $widget->translations()->updateOrCreate(
+                        ['language_id' => $language->getKey()],
+                        [
+                            'title' => sprintf('Kitchen Sink %03d: %s', $entry['stress_index'], Str::headline($entry['source_key'])),
+                            'content' => $this->variantContent($entry),
+                        ],
+                    );
+                }
 
-            if (in_array($entry['source_key'], ['kitchen-sink-hero-top', 'kitchen-sink-hero-middle', 'kitchen-sink-hero-deep', 'banner-image'], true)) {
-                $this->ensureDemoMedia($widget, $this->imageNameForIndex($entry['stress_index']));
-            }
+                if (in_array($entry['source_key'], ['kitchen-sink-hero-top', 'kitchen-sink-hero-middle', 'kitchen-sink-hero-deep', 'banner-image'], true)) {
+                    $this->ensureDemoMedia($widget, $this->imageNameForIndex($entry['stress_index']));
+                }
+
+                SampleWidget::record($widget);
+            });
         }
     }
 
