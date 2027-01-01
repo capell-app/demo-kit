@@ -144,7 +144,8 @@ final class BuildDemoGenerationPlanAction
         foreach (array_slice($availableNames, 0, $remainingCount) as $name) {
             $pages[] = new DemoPagePlanData(
                 name: $this->translatedName($name),
-                mediaCount: $this->randomInt($profile->counts['media_per_page'][0], $profile->counts['media_per_page'][1]),
+                // The photographs in the package show desks and rooms, or animals. None of them belongs beside these words.
+                mediaCount: 0,
             );
         }
 
@@ -163,31 +164,7 @@ final class BuildDemoGenerationPlanAction
             return [];
         }
 
-        $excluded = [
-            'About Us',
-            'Homepage 2',
-            'Contact',
-            'Services',
-            'Team',
-            'FAQ',
-            'Pricing',
-            'Testimonials',
-            'Projects',
-            'Project Detail',
-            'Blog',
-            'Home, Buildings and Architecture',
-            'Platform Architecture',
-            'Implementation',
-            WorkspaceDemoPages::GOOD_TO_KNOW,
-            'Integrations',
-            'Locations',
-            'Partners',
-            'Roadmap',
-            'Governance',
-            'Training',
-            'Compliance',
-            'Sustainability',
-        ];
+        $excluded = ['Blog', ...array_keys(WorkspaceDemoPages::PAGES), ...array_merge(...array_values(WorkspaceDemoPages::PAGES))];
         $requestedCount = $count + count($excluded);
         $names = [];
 
@@ -245,105 +222,29 @@ final class BuildDemoGenerationPlanAction
      */
     private function specialDemoPages(): array
     {
-        $pages = [
-            new DemoPagePlanData(
-                name: $this->translatedName('Contact'),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Pricing'),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName(WorkspaceDemoPages::GOOD_TO_KNOW),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('About Us'),
-                mediaCount: 2,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Homepage 2'),
-                mediaCount: 3,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Services'),
-                mediaCount: 2,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Team'),
-                mediaCount: 2,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('FAQ'),
-                mediaCount: 1,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Testimonials'),
-                mediaCount: 2,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Projects'),
-                mediaCount: 3,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Project Detail'),
-                mediaCount: 3,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Home, Buildings and Architecture'),
-                mediaCount: 2,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Platform Architecture'),
-                mediaCount: 2,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Integrations'),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Locations'),
-                mediaCount: 0,
-                children: [
-                    new DemoPagePlanData(
-                        name: $this->translatedName('Compliance'),
-                        mediaCount: 0,
-                    ),
-                    new DemoPagePlanData(
-                        name: $this->translatedName('Sustainability'),
-                        mediaCount: 0,
-                    ),
-                ],
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Partners'),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Roadmap'),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Governance'),
-                mediaCount: 0,
-            ),
-            new DemoPagePlanData(
-                name: $this->translatedName('Training'),
-                mediaCount: 0,
-            ),
-        ];
+        $names = WorkspaceDemoPages::PAGES;
 
         if (! CapellCore::isPackageInstalled('capell-app/blog')) {
-            array_splice($pages, 11, 0, [
-                new DemoPagePlanData(
-                    name: $this->translatedName('Blog'),
-                    mediaCount: 3,
-                ),
-            ]);
+            $names['Blog'] = [];
+        }
+
+        $pages = [];
+
+        foreach ($names as $name => $children) {
+            $pages[] = $this->firmPage($name, array_map(fn (string $child): DemoPagePlanData => $this->firmPage($child), $children));
         }
 
         return $pages;
+    }
+
+    /** @param  list<DemoPagePlanData>  $children */
+    private function firmPage(string $name, array $children = []): DemoPagePlanData
+    {
+        return new DemoPagePlanData(
+            name: $this->translatedName($name),
+            mediaCount: WorkspaceDemoPages::picture($name) === null ? 0 : 1,
+            children: $children,
+        );
     }
 
     /**

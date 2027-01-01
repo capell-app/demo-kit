@@ -6,6 +6,7 @@ namespace Capell\DemoKit\Console\Commands;
 
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Site;
 use Capell\DemoKit\Actions\BuildDemoGenerationPlanAction;
 use Capell\DemoKit\Actions\InstallKitchenSinkDemoPageAction;
 use Capell\DemoKit\Console\Commands\Concerns\GuardsAgainstProduction;
@@ -180,8 +181,11 @@ final class FullDemoCommand extends Command
             }
         }
 
-        $kept = KeptRecords::during(static function (): void {
-            InstallKitchenSinkDemoPageAction::run();
+        // Named, because without a site the test pages go on the default one, which may be the owner's.
+        $demoSite = Site::query()->where('name', $sites[0] ?? null)->first();
+
+        $kept = KeptRecords::during(static function () use ($demoSite): void {
+            InstallKitchenSinkDemoPageAction::run($demoSite);
         });
 
         $this->info('Full example site data created successfully.');

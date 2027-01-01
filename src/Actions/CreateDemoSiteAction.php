@@ -8,6 +8,7 @@ use Capell\Core\Actions\CreateSiteAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -34,7 +35,7 @@ final class CreateDemoSiteAction
 
         if ($existingSite instanceof Site && ! HasDemoSiteProvenanceAction::run($existingSite)) {
             if ($adoptExistingSite) {
-                return MarkDemoSiteProvenanceAction::run($existingSite);
+                return MarkDemoSiteProvenanceAction::run($existingSite, madeByTheDemo: false);
             }
 
             throw new RuntimeException(sprintf(
@@ -43,13 +44,15 @@ final class CreateDemoSiteAction
             ));
         }
 
-        $site = CreateSiteAction::run(
-            $name,
-            url: $url,
-            language: $language,
-            languages: $languages,
-        );
-
-        return MarkDemoSiteProvenanceAction::run($site);
+        // All of it or nothing: a site without its address or its mark would stand in the way of the next run.
+        return DB::transaction(static fn (): Site => MarkDemoSiteProvenanceAction::run(
+            CreateSiteAction::run(
+                $name,
+                url: $url,
+                language: $language,
+                languages: $languages,
+            ),
+            madeByTheDemo: $existingSite instanceof Site ? null : true,
+        ));
     }
 }

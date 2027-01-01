@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Support\Extensions;
 
-use Capell\Admin\Filament\Components\Forms\LanguageSelect;
-use Capell\Admin\Filament\Components\Forms\SiteSelect;
+use Capell\DemoKit\Support\DemoContentPool;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
+use Illuminate\Support\Str;
+use Locale;
 
 final class ExampleSiteDataActionSchema
 {
@@ -31,14 +34,19 @@ final class ExampleSiteDataActionSchema
                 ->visible(fn (callable $get): bool => $get('profile') === 'custom')
                 ->required(fn (callable $get): bool => $get('profile') === 'custom')
                 ->url(),
-            LanguageSelect::make('languages')
-                ->optionKey('code')
+            Select::make('languages')
+                ->label(__('capell-admin::form.languages'))
+                ->helperText(__('capell-demo-kit::actions.demo_languages_help'))
+                ->options($this->demoLanguages())
                 ->multiple()
-                ->withOptions()
                 ->visible(fn (callable $get): bool => $get('profile') === 'custom'),
-            SiteSelect::make('sites')
-                ->optionKey('name')
-                ->multiple()
+            TagsInput::make('sites')
+                ->label(__('capell-demo-kit::actions.site_names'))
+                ->placeholder(__('capell-demo-kit::actions.site_names_placeholder'))
+                ->helperText(__('capell-demo-kit::actions.site_names_help'))
+                // The demo commands take the names as one list with commas, so a comma ends a name here too.
+                ->splitKeys([','])
+                ->nestedRecursiveRules(['string', 'max:100', 'not_regex:/,/'])
                 ->visible(fn (callable $get): bool => $get('profile') === 'custom'),
         ];
     }
@@ -54,5 +62,13 @@ final class ExampleSiteDataActionSchema
         }
 
         return collect($data)->except('profile')->all();
+    }
+
+    /** @return array<string, string> */
+    private function demoLanguages(): array
+    {
+        return collect(array_keys(new DemoContentPool()->languages()))
+            ->mapWithKeys(static fn (string $code): array => [$code => Str::ucfirst((string) Locale::getDisplayLanguage($code, app()->getLocale()))])
+            ->all();
     }
 }

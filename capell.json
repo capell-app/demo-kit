@@ -64,7 +64,6 @@
                 "resources/views/**/*.blade.php",
                 "resources/css/demo-homepage.css",
                 "resources/dist/images/*.jpg",
-                "demo/img/test.svg",
                 "demo/video/SampleVideo_1280x720_1mb.mp4"
             ]
         },
@@ -245,7 +244,7 @@
     },
     "marketplace": {
         "summary": "Get realistic example sites to click through, with a plan you review before anything is created.",
-        "description": "Developers, agencies and evaluators get example content for non-live copies. The default plan creates three sites with one to four languages each and twelve to thirty pages per site. A quick option builds one site with three pages. Installed packages are asked to add their own example content, and a reference page shows around 120 building blocks for testing. A check command confirms the demo homepage is published with its sections in place and enough sample media. The command line blocks production unless a developer passes an override, and the System page only works on local and test copies.",
+        "description": "Developers, agencies and evaluators get example content for non-live copies. The default plan creates three sites, the first in six languages, with twelve to thirty pages each. A quick option builds one site with three pages. Installed packages are asked to add their own example content, and a reference page shows around 120 building blocks for testing. A check command confirms the demo homepage is published with its sections in place and enough sample media. The command line blocks production unless a developer passes an override, and the System page only works on local and test copies.",
         "problem": "My new Capell install is empty, so I can't show a client what it can do.",
         "outcome": "A populated local copy to click through, demonstrate or screenshot, which you can reset when finished.",
         "faq": [
@@ -267,6 +266,11 @@
             }
         ],
         "screenshots": [
+            {
+                "path": "docs/screenshots/demo-kit-close-up.webp",
+                "alt": "Plan demo generation window with Recommended example site chosen over Custom generation.",
+                "caption": "Choose the recommended example site or plan your own before anything is created."
+            },
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
                 "alt": "Demo Kit card with its admin page in light and dark themes above steps labelled Seed, Showcase and Reset.",

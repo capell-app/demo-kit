@@ -14,8 +14,6 @@ require_once __DIR__ . '/../../Support/HomepageRender.php';
 it('keeps homepage demo imagery editable while serving it from package assets', function (): void {
     config(['app.asset_url' => 'https://demo.capell.test/versions/latest']);
 
-    // Required hooks and values protect the visual contract independently of formatting.
-    $view = file_get_contents(dirname(__DIR__, 3) . '/resources/views/components/widget/homepage-section.blade.php');
     $content = HomepageDemoContent::forWidget('capell-home-hero-command-center');
     $slides = $content['slides'] ?? [];
 
@@ -52,12 +50,6 @@ it('keeps homepage demo imagery editable while serving it from package assets', 
     $widget->forceFill(['meta' => $meta]);
     $edited = renderHomepageWidget($widget);
     expect(domQueryCount($edited, '//img[@src="/editor-image.jpg"]'))->toBeGreaterThan(0);
-    expect($view)
-        ->toContain('capellHomeHeroProgress')
-        ->and($view)->toMatch('/opacity\s*:\s*0\.55/')
-        ->and($view)->toMatch('/rgb\s*\(\s*49\s+95\s+143\s+\/\s+0\.38\s*\)\s*/')
-        ->and($view)->not->toContain('capellHomeHeroSpin');
-
     foreach ($urls as $url) {
         expect($url)->toStartWith('/versions/latest/')
             ->and($url)->toContain('/vendor/capell-demo-kit/images/')

@@ -9,6 +9,7 @@ use FilesystemIterator;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Throwable;
 use ZipArchive;
 
 final class DemoResourceResolver
@@ -37,7 +38,7 @@ final class DemoResourceResolver
         $capellDir = storage_path('app/capell');
         $demoDir = $capellDir . '/demo';
 
-        if (is_dir($demoDir) && (new FilesystemIterator($demoDir))->valid()) {
+        if (is_dir($demoDir) && new FilesystemIterator($demoDir)->valid()) {
             return $demoDir;
         }
 
@@ -53,7 +54,7 @@ final class DemoResourceResolver
         $stagingDir = null;
 
         try {
-            if (is_dir($demoDir) && (new FilesystemIterator($demoDir))->valid()) {
+            if (is_dir($demoDir) && new FilesystemIterator($demoDir)->valid()) {
                 return $demoDir;
             }
 
@@ -65,15 +66,28 @@ final class DemoResourceResolver
             File::ensureDirectoryExists($stagingDir);
 
             $archiveUrl = config('capell-demo-kit.archive.url', 'https://capell.app/demo.zip');
-            $response = Http::timeout(60)
-                ->retry(2, 500)
-                ->withOptions([
-                    'sink' => $tmpZip,
-                    'progress' => function (int $downloadTotal, int $downloadedBytes) use ($maxArchiveBytes): void {
-                        throw_if($downloadTotal > $maxArchiveBytes || $downloadedBytes > $maxArchiveBytes, Exception::class, 'Demo zip archive exceeds the configured maximum size.');
-                    },
-                ])
-                ->get(is_string($archiveUrl) && $archiveUrl !== '' ? $archiveUrl : 'https://capell.app/demo.zip');
+            /** @var bool $tooLarge the progress check below sets it while the archive arrives */
+            $tooLarge = false;
+
+            try {
+                $response = Http::timeout(60)
+                    ->retry(2, 500, static function () use (&$tooLarge): bool {
+                        return ! $tooLarge;
+                    })
+                    ->withOptions([
+                        'sink' => $tmpZip,
+                        'progress' => static function (int $downloadTotal, int $downloadedBytes) use ($maxArchiveBytes, &$tooLarge): void {
+                            $tooLarge = $downloadTotal > $maxArchiveBytes || $downloadedBytes > $maxArchiveBytes;
+                            throw_if($tooLarge, Exception::class, 'Demo zip archive exceeds the configured maximum size.');
+                        },
+                    ])
+                    ->get(is_string($archiveUrl) && $archiveUrl !== '' ? $archiveUrl : 'https://capell.app/demo.zip');
+            } catch (Throwable $exception) {
+                // Guzzle 8 hides what the progress check threw behind an error of its own.
+                throw_if($tooLarge, Exception::class, 'Demo zip archive exceeds the configured maximum size.', 0, $exception);
+
+                throw $exception;
+            }
 
             throw_if(! $response->ok(), Exception::class, 'Unable to download demo assets: ' . $response->status());
 

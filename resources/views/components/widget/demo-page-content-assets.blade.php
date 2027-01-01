@@ -1,25 +1,4 @@
-@props([
-    'sections',
-    'sectionClass',
-    'splitSectionClass',
-    'carouselClass',
-    'compactCarouselClass',
-    'carouselItemClass',
-    'cardClass',
-    'eyebrowClass',
-    'headingClass',
-    'introClass',
-    'labelClass',
-    'cardTitleClass',
-    'cardCopyClass',
-])
-
-@php
-    $buttonClass = 'inline-flex min-h-12 items-center justify-center justify-self-start rounded-lg border border-slate-200 bg-slate-950 px-5 font-extrabold text-white no-underline hover:bg-[#0f766e] dark:border-white/20';
-    // On a phone the prices stand under each other: nobody should have to swipe to find one.
-    $gridClass = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]';
-    $itemClass = 'min-w-0';
-@endphp
+@props(['sections'])
 
 @foreach ($sections as $section)
     @php
@@ -27,359 +6,131 @@
         $items = $section['items'] ?? [];
         $metrics = $section['metrics'] ?? [];
         $steps = $section['steps'] ?? [];
-        $filters = $section['filters'] ?? [];
+        $stepsTitle = $section['steps_title'] ?? '';
+        $image = $section['image'] ?? null;
         $cta = $section['cta'] ?? [];
+        $areQuestions = $layout === 'faq-support';
+        // An earlier demo's list of articles, which can be filtered, comes with its own button.
+        $isLibrary = $layout === 'resources-library';
+        // Prices, questions and the address have the full width, and so have three cards, which fill a row of their own.
+        // The rest stands beside its heading.
+        $isSplit = count($items) !== 3 && ! in_array($layout, ['pricing-matrix', 'faq-support', 'contact-routing', 'case-study', 'resources-library'], true);
     @endphp
 
-    @if ($layout === 'services-workbench')
-        <section
-            class="capell-demo-services-atelier service-delivery-lanes {{ $splitSectionClass }}"
-        >
-            <div class="grid gap-5">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
+    <section
+        @class([
+            'capell-demo-page-section',
+            'capell-demo-page-section--' . $section['variant'],
+            'is-split' => $isSplit,
+        ])
+    >
+        <div class="capell-demo-page-intro">
+            @if (($section['eyebrow'] ?? '') !== '')
+                <p class="capell-demo-page-label">{{ $section['eyebrow'] }}</p>
+            @endif
 
-            <div class="capell-demo-service-board {{ $carouselClass }}">
-                @foreach ($items as $item)
-                    <article class="{{ $carouselItemClass }} {{ $cardClass }}">
-                        <span class="{{ $labelClass }}">
-                            {{ $item['label'] }}
-                        </span>
-                        <h3
-                            class="text-2xl leading-none font-black text-slate-950"
-                        >
-                            {{ $item['title'] }}
-                        </h3>
-                        <p class="{{ $cardCopyClass }}">{{ $item['copy'] }}</p>
-                    </article>
-                @endforeach
-            </div>
-        </section>
+            <h2>{{ $section['title'] }}</h2>
 
-        @if ($metrics !== [])
-            <section
-                class="grid gap-3 border-y border-slate-200 bg-white py-4 sm:grid-cols-2 lg:grid-cols-4"
-                aria-label="Service proof points"
-            >
-                @foreach ($metrics as $metric)
-                    <div
-                        class="border border-slate-200 bg-white p-5 md:border-y-0 md:border-l-0 md:p-6"
-                    >
-                        <strong
-                            class="block font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e] md:text-4xl"
-                        >
-                            {{ $metric['value'] }}
-                        </strong>
-                        <span
-                            class="block mt-2 text-sm font-bold text-slate-600"
-                        >
-                            {{ $metric['label'] }}
-                        </span>
+            @if (($section['intro'] ?? '') !== '')
+                <p>{{ $section['intro'] }}</p>
+            @endif
+
+            @if ($image !== null)
+                <img
+                    class="capell-demo-page-picture"
+                    src="{{ $image['url'] }}"
+                    alt="{{ $image['alt'] }}"
+                    width="1200"
+                    height="800"
+                    loading="lazy"
+                    decoding="async"
+                />
+            @endif
+        </div>
+
+        @if ($isLibrary)
+            <livewire:capell-demo-kit.resources-library
+                :items="$items"
+                :filters="$section['filters'] ?? []"
+                :cta="$cta"
+            />
+        @else
+            <div class="capell-demo-page-body">
+                @if ($areQuestions)
+                    <div class="capell-demo-page-questions">
+                        @foreach ($items as $item)
+                            <details @if ($loop->first) open @endif>
+                                <summary>{{ $item['title'] }}</summary>
+                                <p>{{ $item['copy'] }}</p>
+                            </details>
+                        @endforeach
                     </div>
-                @endforeach
-            </section>
-        @endif
+                @elseif ($items !== [])
+                    <ul class="capell-demo-page-cards">
+                        @foreach ($items as $item)
+                            <li class="capell-demo-page-card">
+                                <p class="capell-demo-page-label">{{ $item['label'] }}</p>
+                                @if (($item['href'] ?? '') !== '')
+                                    <h3 class="is-address">
+                                        <a
+                                            href="{{ $item['href'] }}"
+                                            >{{ $item['title'] }}</a
+                                        >
+                                    </h3>
+                                @else
+                                    <h3>{{ $item['title'] }}</h3>
+                                @endif
+                                <p>{{ $item['copy'] }}</p>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
 
-        @if ($steps !== [])
-            <section
-                class="capell-demo-engineering-pipeline {{ $sectionClass }}"
-            >
-                <div class="grid gap-5 lg:max-w-3xl">
-                    <p class="{{ $eyebrowClass }}">Engineering pipeline</p>
-                    <h2 class="{{ $headingClass }}">
-                        A delivery path that stays visible
-                    </h2>
-                </div>
-                <ol
-                    class="grid rounded-lg border border-slate-200 bg-white md:grid-cols-4"
-                >
-                    @foreach ($steps as $step)
-                        <li
-                            class="grid content-start gap-2 border-b border-slate-200 p-5 last:border-b-0 md:border-r md:border-b-0 md:last:border-r-0"
-                        >
-                            <span class="text-sm font-black text-[#0f766e]">
-                                {{ $step['label'] }}
-                            </span>
-                            <strong
-                                class="text-lg leading-snug font-extrabold text-slate-950"
-                            >
-                                {{ $step['title'] }}
-                            </strong>
-                            <p class="text-sm leading-6 text-slate-600">{{ $step['copy'] }}</p>
-                        </li>
-                    @endforeach
-                </ol>
-            </section>
-        @endif
-    @elseif ($layout === 'pricing-matrix')
-        <section
-            class="capell-demo-pricing-matrix pricing-plan-matrix {{ $sectionClass }}"
-        >
-            <div class="grid gap-5 lg:max-w-3xl">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
-
-            <div class="capell-demo-pricing-grid {{ $gridClass }}">
-                @foreach ($items as $item)
-                    <article class="{{ $itemClass }} {{ $cardClass }}">
-                        <span class="{{ $labelClass }}">
-                            {{ $item['label'] }}
-                        </span>
-                        <h3
-                            class="text-4xl leading-none font-black text-slate-950"
-                        >
-                            {{ $item['title'] }}
-                        </h3>
-                        <p class="{{ $cardCopyClass }}">{{ $item['copy'] }}</p>
-                    </article>
-                @endforeach
-            </div>
-
-            @if ($steps !== [])
-                <div class="grid gap-4 md:grid-cols-3">
-                    @foreach ($steps as $step)
-                        <article
-                            class="rounded-lg border border-slate-200 bg-slate-950 p-5 text-white"
-                        >
-                            <span
-                                class="text-xs font-extrabold tracking-[0.08em] text-teal-200 uppercase"
-                            >
-                                {{ $step['label'] }}
-                            </span>
-                            <h3 class="mt-3 text-xl leading-tight font-black">
-                                {{ $step['title'] }}
-                            </h3>
-                            <p class="mt-2 text-sm leading-6 text-slate-200">{{ $step['copy'] }}</p>
-                        </article>
-                    @endforeach
-                </div>
-            @endif
-
-            @if (($cta['label'] ?? '') !== '' && ($cta['href'] ?? '') !== '')
-                <a
-                    class="{{ $buttonClass }}"
-                    href="{{ $cta['href'] }}"
-                >
-                    {{ $cta['label'] }}
-                </a>
-            @endif
-        </section>
-    @elseif ($layout === 'resources-library')
-        <section
-            class="capell-demo-resources-library resource-featured-panel {{ $splitSectionClass }}"
-        >
-            <div class="grid gap-5">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
-
-            @if (($items[0] ?? null) !== null)
-                @php($featured = $items[0])
-                <article
-                    class="grid gap-6 rounded-lg border border-slate-200 bg-white p-5 md:grid-cols-[minmax(0,1fr)_14rem] md:items-end md:p-8"
-                >
-                    <div>
-                        <span class="{{ $labelClass }}">
-                            {{ $featured['label'] }}
-                        </span>
-                        <h3
-                            class="mt-3 font-['Manrope','Inter',system-ui,sans-serif] text-2xl leading-tight font-extrabold text-slate-950 md:text-4xl"
-                        >
-                            {{ $featured['title'] }}
-                        </h3>
-                        <p class="mt-4 text-base leading-7 text-slate-600">{{ $featured['copy'] }}</p>
-                    </div>
-                    <aside class="border-l-4 border-[#0f766e] bg-teal-50 p-4">
-                        <strong
-                            class="block font-['Manrope','Inter',system-ui,sans-serif] text-3xl leading-none font-extrabold text-[#0f766e]"
-                        >
-                            18 min
-                        </strong>
-                        <span class="block mt-2 font-bold text-slate-600">
-                            Architecture
-                        </span>
-                    </aside>
-                </article>
-            @endif
-        </section>
-
-        <livewire:capell-demo-kit.resources-library
-            :items="array_slice($items, 1)"
-            :filters="$filters"
-            :cta="$cta"
-        />
-    @elseif ($layout === 'architecture-layers')
-        <section
-            class="capell-demo-architecture-map architecture-layer-map {{ $sectionClass }}"
-        >
-            <div class="grid gap-5 lg:max-w-3xl">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
-
-            <div class="grid gap-4">
-                @foreach ($items as $item)
-                    <article
-                        class="grid gap-3 rounded-lg border border-slate-200 bg-white p-5 md:grid-cols-[8rem_minmax(0,1fr)] md:items-start"
-                    >
-                        <span class="{{ $labelClass }}">
-                            {{ $item['label'] }}
-                        </span>
-                        <div>
-                            <h3 class="{{ $cardTitleClass }}">
-                                {{ $item['title'] }}
-                            </h3>
-                            <p
-                                class="{{ $cardCopyClass }} mt-2"
-                            >{{ $item['copy'] }}</p>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-    @elseif ($layout === 'faq-support')
-        <section
-            class="capell-demo-showcase-page capell-demo-showcase-page--faq faq-support-panel {{ $sectionClass }} max-w-4xl"
-        >
-            <div class="grid gap-5">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
-
-            <div class="grid gap-4">
-                @foreach ($items as $item)
-                    <details
-                        class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
-                        @if ($loop->first) open @endif
-                    >
-                        <summary
-                            class="cursor-pointer text-lg leading-snug font-extrabold text-slate-950"
-                        >
-                            {{ $item['title'] }}
-                        </summary>
-                        <p class="mt-3 text-base leading-7 text-slate-600">{{ $item['copy'] }}</p>
-                    </details>
-                @endforeach
-            </div>
-
-            @if (($cta['label'] ?? '') !== '' && ($cta['href'] ?? '') !== '')
-                <a
-                    class="{{ $buttonClass }}"
-                    href="{{ $cta['href'] }}"
-                >
-                    {{ $cta['label'] }}
-                </a>
-            @endif
-        </section>
-    @elseif ($layout === 'contact-routing')
-        <section
-            id="scoping"
-            class="capell-demo-contact-gateway contact-routing-board grid gap-6 border-b border-slate-200/70 py-8 md:py-12"
-        >
-            <div
-                class="grid gap-4 rounded-lg border border-slate-200 bg-white p-6 shadow-[0_24px_80px_rgb(15_23_42_/_0.08)] md:p-8"
-            >
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2
-                    class="max-w-[11ch] font-['Manrope','Inter',system-ui,sans-serif] text-4xl leading-[1.02] font-extrabold tracking-normal text-balance text-[#131b2e] md:text-6xl"
-                >
-                    {{ $section['title'] }}
-                </h2>
-                <p class="max-w-2xl text-base leading-8 text-pretty text-slate-600 md:text-lg">
-                    {{ $section['intro'] }}
-                </p>
-                @if (($cta['label'] ?? '') !== '' && ($cta['href'] ?? '') !== '')
+                @if ($cta !== [] && $steps === [])
                     <a
-                        class="{{ $buttonClass }}"
+                        class="capell-demo-page-button"
                         href="{{ $cta['href'] }}"
+                        >{{ $cta['label'] }}</a
                     >
-                        {{ $cta['label'] }}
-                    </a>
                 @endif
             </div>
 
-            <div class="capell-demo-contact-grid grid gap-4 sm:grid-cols-2">
-                @foreach ($items as $item)
-                    <article
-                        class="grid min-h-40 content-start gap-3 rounded-lg border border-slate-200 bg-white p-5 shadow-none transition duration-200 hover:border-teal-200 hover:shadow-[0_16px_40px_rgb(15_23_42_/_0.08)]"
-                    >
-                        <span class="{{ $labelClass }}">
-                            {{ $item['label'] }}
-                        </span>
-                        <h3
-                            class="{{ $cardTitleClass }} [overflow-wrap:anywhere]"
+            @if ($metrics !== [])
+                <dl class="capell-demo-page-facts">
+                    @foreach ($metrics as $metric)
+                        <div>
+                            <dt>{{ $metric['label'] }}</dt>
+                            <dd>{{ $metric['value'] }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
+
+            @if ($steps !== [])
+                <div class="capell-demo-page-steps">
+                    @if ($stepsTitle !== '')
+                        <h2>{{ $stepsTitle }}</h2>
+                    @endif
+
+                    <ol class="capell-demo-page-cards">
+                        @foreach ($steps as $step)
+                            <li class="capell-demo-page-card">
+                                <p class="capell-demo-page-label">{{ $step['label'] }}</p>
+                                <h3>{{ $step['title'] }}</h3>
+                                <p>{{ $step['copy'] }}</p>
+                            </li>
+                        @endforeach
+                    </ol>
+
+                    @if ($cta !== [])
+                        <a
+                            class="capell-demo-page-button"
+                            href="{{ $cta['href'] }}"
+                            >{{ $cta['label'] }}</a
                         >
-                            @if (($item['href'] ?? '') !== '')
-                                <a
-                                    class="text-inherit underline underline-offset-4"
-                                    href="{{ $item['href'] }}"
-                                    >{{ $item['title'] }}</a
-                                >
-                            @else
-                                {{ $item['title'] }}
-                            @endif
-                        </h3>
-                        <p class="{{ $cardCopyClass }}">{{ $item['copy'] }}</p>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-    @elseif ($layout === 'case-study')
-        <section
-            class="capell-demo-project-detail case-study-timeline {{ $sectionClass }}"
-        >
-            <div class="grid gap-5 lg:max-w-3xl">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
-
-            <ol class="grid gap-4 md:grid-cols-3">
-                @foreach ($steps as $step)
-                    <li class="{{ $cardClass }}">
-                        <span class="{{ $labelClass }}">
-                            {{ $step['label'] }}
-                        </span>
-                        <h3 class="{{ $cardTitleClass }}">
-                            {{ $step['title'] }}
-                        </h3>
-                        <p class="{{ $cardCopyClass }}">{{ $step['copy'] }}</p>
-                    </li>
-                @endforeach
-            </ol>
-        </section>
-    @else
-        <section
-            class="capell-demo-asset-showcase capell-demo-asset-showcase--{{ $section['variant'] }} {{ $splitSectionClass }}"
-        >
-            <div class="grid gap-5">
-                <p class="{{ $eyebrowClass }}">{{ $section['eyebrow'] }}</p>
-                <h2 class="{{ $headingClass }}">{{ $section['title'] }}</h2>
-                <p class="{{ $introClass }}">{{ $section['intro'] }}</p>
-            </div>
-
-            <div
-                class="{{ in_array($layout, ['compact-route', 'quote-board'], true) ? $compactCarouselClass : $carouselClass }}"
-            >
-                @foreach ($items as $item)
-                    <article class="{{ $carouselItemClass }} {{ $cardClass }}">
-                        <span class="{{ $labelClass }}">
-                            {{ $item['label'] }}
-                        </span>
-                        <h3 class="{{ $cardTitleClass }}">
-                            {{ $item['title'] }}
-                        </h3>
-                        <p class="{{ $cardCopyClass }}">{{ $item['copy'] }}</p>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-    @endif
+                    @endif
+                </div>
+            @endif
+        @endif
+    </section>
 @endforeach

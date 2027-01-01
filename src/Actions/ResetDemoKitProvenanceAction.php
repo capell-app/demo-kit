@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Actions;
 
+use Capell\DemoKit\Data\DemoSitesResetData;
 use Capell\DemoKit\Support\DemoKitPermissions;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ final class ResetDemoKitProvenanceAction
     use AsObject;
 
     /** @param list<string> $siteNames */
-    public function handle(array $siteNames, ?Model $actor = null): int
+    public function handle(array $siteNames, ?Model $actor = null): DemoSitesResetData
     {
         if (! app()->environment(['local', 'testing'])) {
             throw ValidationException::withMessages([

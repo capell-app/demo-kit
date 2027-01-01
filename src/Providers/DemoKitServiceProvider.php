@@ -28,6 +28,7 @@ use Capell\DemoKit\Livewire\ResourcesLibrary;
 use Capell\DemoKit\Support\KitchenSinkPublicLayoutWidgetPayloadContributor;
 use Capell\LayoutBuilder\Contracts\PublicLayoutWidgetPayloadContributor;
 use Capell\LayoutBuilder\Enums\ConfiguratorTypeEnum;
+use Capell\LayoutBuilder\Enums\WidgetGeneralFieldEnum;
 use Capell\LayoutBuilder\Support\OwnSectionWidgetRegistry;
 use Capell\LayoutBuilder\Support\PublicPageText\PageTextWidgetRegistry;
 use Capell\LayoutBuilder\Support\Widgets\WidgetPickerCopyRegistry;
@@ -140,9 +141,12 @@ final class DemoKitServiceProvider extends AbstractPackageServiceProvider
         );
 
         $this->callAfterResolving(WidgetPickerCopyRegistry::class, static function (WidgetPickerCopyRegistry $registry): void {
-            $registry->registerLines(self::DemoPageContentRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.page_content.' . $field), 'heroicon-o-document-text');
-            $registry->registerLines(self::HomepageSectionRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.homepage.' . $field), 'heroicon-o-home');
-            $registry->registerLines(self::KitchenSinkLivewireStressRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.live.' . $field), 'heroicon-o-bolt');
+            $registry->registerLines(self::DemoPageContentRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.page_content.' . $field), 'heroicon-o-document-text', null, 'page');
+            $registry->registerLines(self::HomepageSectionRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.homepage.' . $field), 'heroicon-o-home', null, 'written');
+            $registry->registerDrawn(self::DemoPageContentRenderable);
+            $registry->registerDrawn(self::HomepageSectionRenderable, WidgetGeneralFieldEnum::Picture);
+            $registry->registerDrawn(self::KitchenSinkLivewireStressRenderable);
+            $registry->registerLines(self::KitchenSinkLivewireStressRenderable, static fn (string $field): mixed => trans('capell-demo-kit::widget_picker.live.' . $field), 'heroicon-o-bolt', null, 'automatic');
         });
 
         if (! $this->app->bound(RenderableRegistry::class)) {
@@ -186,7 +190,7 @@ final class DemoKitServiceProvider extends AbstractPackageServiceProvider
 
     private function registerPresentationMode(): void
     {
-        if (config('capell-demo-kit.presentation_mode', true)) {
+        if (config('capell-demo-kit.presentation_mode', false)) {
             config()->set('capell-welcome-tour.presentation_mode', true);
 
             CapellAdmin::registerWelcomeTourStep(

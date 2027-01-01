@@ -53,6 +53,311 @@
                 "retrievedAt": "2026-12-24",
                 "takenAt": "2016-09-09"
             }
+        },
+        {
+            "id": "demo-kit/photograph/birds",
+            "file": "demo/img/birds.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "8a7c1b5f20bdc13ed22d50c92a8b8d1e0b383487c3f632f707af5aaa195d1bea",
+            "licence": "Public domain",
+            "rights": "The maker released it to the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Flock_of_red_knots_flying_around.jpg",
+                "maker": "Pseudopanax",
+                "subject": "A flock of knots in flight against a blue sky with pale clouds",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2024-02-19"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/cats",
+            "file": "demo/img/cats.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "33e68bbd71478856d706a5e9bd413977486dd80646204a85dc5d206279237d81",
+            "licence": "Public domain",
+            "rights": "The maker released it to the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Maxi_y_Lucilla.jpg",
+                "maker": "Epona",
+                "subject": "Two cats curled up together in a wicker basket",
+                "retrievedAt": "2026-12-28"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/deers",
+            "file": "demo/img/deers.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1066,
+            "sha256": "970c4f5c6279ba0d1061118d2028f59f1ba446b73bdd10daf955ef10b44b391c",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Awoken_Deer_(Unsplash).jpg",
+                "maker": "Max Smith",
+                "subject": "A fallow deer resting in the shade between tall trees",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2016-12-18"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/dogs",
+            "file": "demo/img/dogs.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "6a0b51a63e12f7500bddb11e192053843913d1057df2d038bbc45d64f29388d1",
+            "licence": "Public domain",
+            "rights": "The maker released it to the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Czechoslovakian_Wolfdog_pair.jpg",
+                "maker": "Margo Peron",
+                "subject": "Two wolfdogs lying on a rock beside the sea",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2005-04-17"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/eagles",
+            "file": "demo/img/eagles.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "67e52a0529e8b70598de40ea61be1e0cb4e86632182a89e079813b4b5dd11f51",
+            "licence": "Public domain",
+            "rights": "A work of the U.S. Fish and Wildlife Service, a United States government agency, and so in the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Bald_eagle_in_flight_(51080613667).jpg",
+                "maker": "Lisa Hupp, U.S. Fish and Wildlife Service",
+                "subject": "A bald eagle flying across a clear blue sky",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2021-03-16"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/falcon",
+            "file": "demo/img/falcon.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "67094bdb8daeec2904a28bdf8a7c3f6796af8cfa2ae4cf9e936334b2f1ad2832",
+            "licence": "Public domain",
+            "rights": "A work of the National Park Service, a United States government agency, and so in the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Peregrine_Falcon_-_Falco_peregrinus_(51360833707).jpg",
+                "maker": "Glacier National Park, National Park Service",
+                "subject": "A peregrine falcon flying below broken cloud",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2021-06-13"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/fish",
+            "file": "demo/img/fish.jpg",
+            "role": "section",
+            "width": 1400,
+            "height": 933,
+            "sha256": "b25852febe90806b7d2e0e9163c72ee0e64e94e3d96b3fc004641ccbff70c0b0",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Fish_school_(Unsplash).jpg",
+                "maker": "Milada Vigerova",
+                "subject": "A shoal of fish seen from above in clear, shallow water",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2015-09-21"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/fresh-water",
+            "file": "demo/img/fresh-water.jpg",
+            "role": "section",
+            "width": 1400,
+            "height": 933,
+            "sha256": "7e2a1d5683bad6b1d6f4f6099a33a08e865841805f560434b834729880e62dce",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Koi_in_a_fish_pond_-_Frank_Green_2015_(Unsplash).jpg",
+                "maker": "Frank Green",
+                "subject": "Orange, white and black koi carp gathered at the surface of a pond",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2015-12-01"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/hedgehog",
+            "file": "demo/img/hedgehog.jpg",
+            "role": "section",
+            "width": 1400,
+            "height": 933,
+            "sha256": "cdfff48310a182bfc53671c6af3dd2e62e4fa9925890a893d21c3d9a841d3f39",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Erinaceus_europaeus5.JPG",
+                "maker": "Paulu",
+                "subject": "A hedgehog walking over fallen leaves and twigs",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2013-05-20"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/mammals",
+            "file": "demo/img/mammals.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "5f035cd89f45248253713ae7cfa3f92201676c334f154e28aa09f0fd97a65766",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Elephants-1210045_960_720.jpg",
+                "maker": "Cristy Zinn",
+                "subject": "An elephant and its calf walking among low bushes",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2016-01-19"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/owls",
+            "file": "demo/img/owls.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "66325608205c5ae55585b81a7b1368e038c3d35a76de2c283e16fa9d18a5e3a8",
+            "licence": "Public domain",
+            "rights": "A work of the U.S. Fish and Wildlife Service, a United States government agency, and so in the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Burrowing_Owl_(50131622122).jpg",
+                "maker": "Dustin Casady, U.S. Fish and Wildlife Service",
+                "subject": "A burrowing owl perched on a thistle in a dry meadow",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2016-06-28"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/pricing",
+            "file": "demo/img/pricing.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 900,
+            "sha256": "ddc9a3e3edf9dc9c906d1605e4ff752aa916e98deb184cf3102fcbd64f664701",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Laptop_on_desk_book_stacks_(Unsplash).jpg",
+                "maker": "Freddie Marriage",
+                "subject": "A desk with a laptop, a lamp and stacks of books and papers",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2017-05-22"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/red-squirrel",
+            "file": "demo/img/red-squirrel.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1066,
+            "sha256": "5d4c695b90a2edab11df67b36f2551c684369ac985cbd84b120cf905cb077c01",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Gathering_for_long_winter_(Unsplash).jpg",
+                "maker": "Martin Arusalu",
+                "subject": "A red squirrel eating on a woodland floor with patches of snow",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2016-11-29"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/reptiles",
+            "file": "demo/img/reptiles.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "da3a661b38239b660ceb8a0eda669862d5990c51f24dd076ae3596e4c4ff9db0",
+            "licence": "Public domain",
+            "rights": "A work of the National Park Service, a United States government agency, and so in the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:American_Crocodile_(53496769135).jpg",
+                "maker": "Chuck Dryer, National Park Service",
+                "subject": "An American crocodile facing the camera with its teeth showing",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2024-01-12"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/salt-water",
+            "file": "demo/img/salt-water.jpg",
+            "role": "section",
+            "width": 1400,
+            "height": 933,
+            "sha256": "4dc5b49249798ca8b0b943e3f51b79fddaa24c69942dba04f89a574abbe403a1",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Saltwater_Crocodile_(Crocodylus_porosus)_Entering_the_Water.jpg",
+                "maker": "Sultan Ahmed 09",
+                "subject": "A saltwater crocodile sliding down a muddy bank into the water",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2026-06-06"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/sharks",
+            "file": "demo/img/sharks.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "0d00703846c99c8192479f33049fccdb9df759e758799a549514c05d20554814",
+            "licence": "Public domain",
+            "rights": "A work of the National Oceanic and Atmospheric Administration, a United States government agency, and so in the public domain; no credit is asked for.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Carcharhinus_amblyrhynchos_jarvis_island_2.jpg",
+                "maker": "Eric Johnson, NOAA Corps",
+                "subject": "A grey reef shark swimming past a coral reef, with another behind it",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2008-03-26"
+            }
+        },
+        {
+            "id": "demo-kit/photograph/tawny-owl",
+            "file": "demo/img/tawny-owl.jpg",
+            "role": "section",
+            "width": 1600,
+            "height": 1067,
+            "sha256": "1f059a5c4f86e5277845e6e79675e55ff02cae98ed00b1e65f507c76f56206e2",
+            "licence": "CC0 1.0",
+            "rights": "Dedicated to the public domain by its maker; no credit is required.",
+            "provenance": {
+                "kind": "photograph",
+                "source": "https://commons.wikimedia.org/wiki/File:Owl_The_Nightbird.jpg",
+                "maker": "Lepale",
+                "subject": "A tawny owl perched on a bare branch",
+                "retrievedAt": "2026-12-28",
+                "takenAt": "2016-11-23"
+            }
         }
     ]
 }

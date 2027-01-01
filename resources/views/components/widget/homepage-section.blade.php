@@ -7,12 +7,13 @@
 ])
 
 @php
+    use Capell\DemoKit\Support\DemoPageLinks;
     use Capell\DemoKit\Support\HomepageDemoContent;
     use Capell\Frontend\Facades\Frontend;
     use Capell\Hero\Actions\ResolveHeroBackgroundDataAction;
 
     $rawHomepageContent = $widget->getMeta('content', []);
-    $homepageContent = HomepageDemoContent::mergeForWidget($widget->key, is_array($rawHomepageContent) ? $rawHomepageContent : []);
+    $homepageContent = HomepageDemoContent::mergeForWidget($widget->designKey(), is_array($rawHomepageContent) ? $rawHomepageContent : []);
     $homepageText = static fn (string $key, string $fallback = ''): string => (string) data_get($homepageContent, $key, $fallback);
     $homepageItems = static function (string $key, array $fallback = []) use ($homepageContent): array {
         $items = data_get($homepageContent, $key, $fallback);
@@ -36,14 +37,14 @@
     :$widget
     @class([
         'capell-widget-homepage-section relative overflow-hidden text-[#1a1c1b] dark:text-slate-100',
-        'bg-[#faf9f7]' => $widget->key !== 'capell-home-final-cta',
-        'bg-transparent' => $widget->key === 'capell-home-final-cta',
+        'bg-[#faf9f7]' => $widget->designKey() !== 'capell-home-final-cta',
+        'bg-transparent' => $widget->designKey() === 'capell-home-final-cta',
     ])
 >
     @once
         <style>
             .dark .capell-widget-homepage-section.bg-\[\#faf9f7\] {
-                background-color: rgb(2 6 23);
+                background-color: var(--foundation-page-bg, rgb(2 6 23));
             }
 
             .dark .capell-widget-homepage-section :where(article, div, ol, a, button)[class*='bg-white'],
@@ -66,15 +67,27 @@
                 color: rgb(203 213 225);
             }
 
-            /* The hero keeps a light background in dark mode, and a number on its own light plate keeps the dark blue. */
+            /* The carousel beside the words of the opening stays a light card, so its numbers keep the dark blue. */
             .dark
                 .capell-widget-homepage-section
                 :where(p, span, strong)[class*='text-[#315f8f]']:not([class*='bg-']):not(.capell-home-hero-grid *) {
                 color: rgb(143 184 224);
             }
 
-            /* Without its background the hero stands on the dark section. */
-            .dark .capell-home-hero-grid[data-plain] .capell-home-hero-copy > :is(h1, p) {
+            /* The opening is as dark as the page below it, with or without its drawn background. */
+            .dark .widget-capell-home-hero-command-center .hero-background {
+                --hero-surface-color: color-mix(
+                    in oklab,
+                    var(--hero-background-color, #f4f7fb) 8%,
+                    var(--foundation-page-bg, rgb(2 6 23))
+                );
+            }
+
+            .dark .widget-capell-home-hero-command-center .hero-background__overlay {
+                opacity: min(var(--hero-overlay-opacity, 0.2), 0.2);
+            }
+
+            .dark .capell-home-hero-copy > :is(h1, p) {
                 color: rgb(248 250 252);
             }
 
@@ -233,7 +246,7 @@
         </style>
     @endonce
 
-    @switch ($widget->key)
+    @switch ($widget->designKey())
         @case ('capell-home-hero-command-center')
             @php
                 $heroCarouselId = 'capell-home-hero-carousel-' . ($widget->id ?? $loop->index);
@@ -283,13 +296,13 @@
                     <div class="flex flex-wrap gap-3">
                         <a
                             class="inline-flex min-h-12 items-center justify-center rounded-md border border-[#315f8f] bg-[#315f8f] px-5 font-extrabold text-white no-underline hover:bg-[#24496f]"
-                            href="{{ $homepageText('primary_url') }}"
+                            href="{{ DemoPageLinks::onThisSite($homepageText('primary_url')) }}"
                         >
                             {{ $homepageText('primary_label') }}
                         </a>
                         <a
                             class="inline-flex min-h-12 items-center justify-center rounded-md border border-[#c7ced8] bg-white px-5 font-extrabold text-[#1a1c1b] no-underline hover:border-[#315f8f] hover:bg-[#f4f3f1]"
-                            href="{{ $homepageText('secondary_url') }}"
+                            href="{{ DemoPageLinks::onThisSite($homepageText('secondary_url')) }}"
                         >
                             {{ $homepageText('secondary_label') }}
                         </a>
@@ -770,7 +783,7 @@
                 </div>
                 <a
                     class="inline-flex min-h-12 items-center justify-center rounded-lg border border-[#315f8f] bg-[#315f8f] px-5 font-extrabold text-white no-underline hover:bg-[#24496f]"
-                    href="{{ $homepageText('action_url') }}"
+                    href="{{ DemoPageLinks::onThisSite($homepageText('action_url')) }}"
                 >
                     {{ $homepageText('action_label') }}
                 </a>

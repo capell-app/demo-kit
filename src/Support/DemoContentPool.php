@@ -39,43 +39,37 @@ final class DemoContentPool
     }
 
     /**
+     * The pages of a demo that is larger than {@see WorkspaceDemoPages::PAGES}.
+     *
      * @return list<string>
      */
     public function pageNames(): array
     {
         return [
-            'About Us',
-            'Services',
-            'Projects',
-            'Insights',
-            'Case Studies',
-            'Careers',
-            'Contact',
-            'Locations',
-            'Partners',
-            'Support',
-            'Pricing',
-            WorkspaceDemoPages::GOOD_TO_KNOW,
-            'Sustainability',
-            'Compliance',
-            'Team',
             'News',
             'Events',
-            'Customer Stories',
-            'Implementation',
-            'Training',
-            'Consulting',
-            'Integrations',
-            'Security',
-            'Roadmap',
-            'Operations',
-            'Delivery',
-            'Strategy',
-            'Research',
-            'Procurement',
-            'Onboarding',
-            'Quality',
-            'Governance',
+            'Noticeboard',
+            'Opening Hours',
+            'House Rules',
+            'Accessibility',
+            'Kitchen',
+            'Printing',
+            'Lockers',
+            'Bike Racks',
+            'Phone Calls',
+            'Gift Days',
+            'Group Bookings',
+            'Regulars',
+            'Lost Property',
+            'Local Lunches',
+            'Quiet Room',
+            'Evening Classes',
+            'Jobs',
+            'Our Building',
+            'Christmas Closing',
+            'Students',
+            'Charities',
+            'Privacy',
         ];
     }
 }

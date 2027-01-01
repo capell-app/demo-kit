@@ -183,7 +183,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=Plan fingerprint:",
+            "waitFor": "text=What the demo will contain",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. No active run or ordinary-name collision. Inspect site, language, page and media counts and the fingerprint. Planning must not dispatch a generation job.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-generation-review.png",
@@ -217,7 +217,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=Plan fingerprint:",
+            "waitFor": "text=What the demo will contain",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. No active run or ordinary-name collision. Inspect site, language, page and media counts and the fingerprint. Planning must not dispatch a generation job.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-generation-review-mobile.png",
@@ -272,7 +272,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=reusable Demo Kit provenance",
+            "waitFor": "text=a demo site, which is used again",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a site whose name matches the recommended plan and mark it through MarkDemoSiteProvenanceAction. No active run. Do not queue generation.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-reuse-review.png",
@@ -327,7 +327,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=reusable Demo Kit provenance",
+            "waitFor": "text=a demo site, which is used again",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a site whose name matches the recommended plan and mark it through MarkDemoSiteProvenanceAction. No active run. Do not queue generation.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-reuse-review-mobile.png",
@@ -382,7 +382,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=ordinary content \u2014 blocked",
+            "waitFor": "text=a site of your own, so plan the demo with another name",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare an ordinary site with a name matching the recommended plan, without Demo Kit provenance. No active run. Do not submit the queue confirmation.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-blocked-review.png",
@@ -437,7 +437,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=ordinary content \u2014 blocked",
+            "waitFor": "text=a site of your own, so plan the demo with another name",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare an ordinary site with a name matching the recommended plan, without Demo Kit provenance. No active run. Do not submit the queue confirmation.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-blocked-review-mobile.png",
@@ -492,7 +492,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "[role=\"alertdialog\"]:has-text(\"Confirm demo generation\")",
+            "waitFor": "[role=\"alertdialog\"]:has-text(\"Make this demo?\")",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. No active run or blocking collision. Verify counts and fingerprint in the confirmation. Cancel after capture; this entry must not submit the queue action.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-queue-confirmation.png",
@@ -517,11 +517,11 @@
                 },
                 {
                     "type": "waitFor",
-                    "selector": "text=Plan fingerprint:"
+                    "selector": "text=What the demo will contain"
                 },
                 {
                     "type": "click",
-                    "selector": "button:has-text(\"Queue reviewed generation\")"
+                    "selector": "button:has-text(\"Make this demo\")"
                 }
             ]
         },
@@ -555,7 +555,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "[role=\"alertdialog\"]:has-text(\"Confirm demo generation\")",
+            "waitFor": "[role=\"alertdialog\"]:has-text(\"Make this demo?\")",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. No active run or blocking collision. Verify counts and fingerprint in the confirmation. Cancel after capture; this entry must not submit the queue action.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-queue-confirmation-mobile.png",
@@ -580,11 +580,11 @@
                 },
                 {
                     "type": "waitFor",
-                    "selector": "text=Plan fingerprint:"
+                    "selector": "text=What the demo will contain"
                 },
                 {
                     "type": "click",
-                    "selector": "button:has-text(\"Queue reviewed generation\")"
+                    "selector": "button:has-text(\"Make this demo\")"
                 }
             ]
         },
@@ -618,7 +618,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=Generation is queued.",
+            "waitFor": "text=The demo is waiting to be made.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare the latest durable generation run with status queued, its review and fingerprint. Pause this fixture queue worker so capture cannot race execution. Confirm planning is disabled and status refresh is active.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-queued.png",
@@ -659,7 +659,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=Generation is queued.",
+            "waitFor": "text=The demo is waiting to be made.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare the latest durable generation run with status queued, its review and fingerprint. Pause this fixture queue worker so capture cannot race execution. Confirm planning is disabled and status refresh is active.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-queued-mobile.png",
@@ -700,7 +700,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=Generation is running.",
+            "waitFor": "text=The demo is being made.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare the latest durable run with status running, review, fingerprint and started_at. Keep the fixture worker paused. Confirm planning is disabled and status refresh is active.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-running.png",
@@ -741,7 +741,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=Generation is running.",
+            "waitFor": "text=The demo is being made.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare the latest durable run with status running, review, fingerprint and started_at. Keep the fixture worker paused. Confirm planning is disabled and status refresh is active.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-running-mobile.png",
@@ -782,7 +782,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=Completed plan fingerprint:",
+            "waitFor": "text=The demo is ready.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a completed latest run with review, fingerprint and real created-content links to provenance-owned fixture sites. Verify the success state and links. Do not fabricate links to absent content.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-completed.png",
@@ -823,7 +823,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=Completed plan fingerprint:",
+            "waitFor": "text=The demo is ready.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a completed latest run with review, fingerprint and real created-content links to provenance-owned fixture sites. Verify the success state and links. Do not fabricate links to absent content.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-completed-mobile.png",
@@ -864,7 +864,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=Generation failed.",
+            "waitFor": "text=The demo could not be made.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a failed latest run with review, fingerprint and an error produced by RedactDemoKitErrorMessageAction. Verify the error contains no secret fixture value and planning is available.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-failed.png",
@@ -905,7 +905,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=Generation failed.",
+            "waitFor": "text=The demo could not be made.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a failed latest run with review, fingerprint and an error produced by RedactDemoKitErrorMessageAction. Verify the error contains no secret fixture value and planning is available.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-failed-mobile.png",
@@ -946,7 +946,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "text=Generation stalled and needs a new review.",
+            "waitFor": "text=The demo stopped before it was finished.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a stalled latest run with review, fingerprint and the translated stalled message. Verify planning is available.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-stalled.png",
@@ -987,7 +987,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "text=Generation stalled and needs a new review.",
+            "waitFor": "text=The demo stopped before it was finished.",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare a stalled latest run with review, fingerprint and the translated stalled message. Verify planning is available.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-stalled-mobile.png",
@@ -1028,7 +1028,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "desktop",
-            "waitFor": "[role=\"alertdialog\"]:has-text(\"Confirm provenance-only reset\")",
+            "waitFor": "[role=\"alertdialog\"]:has-text(\"Remove demo sites?\")",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare one provenance-owned site and one ordinary site. Inspect the selector: only the provenance-owned site is offered. Cancel after capture; never submit a destructive reset during a screenshot capture.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-reset-confirmation.png",
@@ -1041,7 +1041,7 @@
             "beforeWait": [
                 {
                     "type": "click",
-                    "selector": "button:has-text(\"Reset generated sites\")"
+                    "selector": "button:has-text(\"Remove demo sites\")"
                 }
             ]
         },
@@ -1075,7 +1075,7 @@
             "target": "DemoKitPage",
             "url": "/demo-kit",
             "viewport": "mobile",
-            "waitFor": "[role=\"alertdialog\"]:has-text(\"Confirm provenance-only reset\")",
+            "waitFor": "[role=\"alertdialog\"]:has-text(\"Remove demo sites?\")",
             "required": true,
             "notes": "Use an installed local/testing App and an administrator with extension-management permission. The route is relative to the runner admin base (normally /admin/demo-kit). Prepare each entry independently; do not depend on capture order or colour scheme. Prepare one provenance-owned site and one ordinary site. Inspect the selector: only the provenance-owned site is offered. Cancel after capture; never submit a destructive reset during a screenshot capture.",
             "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-reset-confirmation-mobile.png",
@@ -1088,7 +1088,7 @@
             "beforeWait": [
                 {
                     "type": "click",
-                    "selector": "button:has-text(\"Reset generated sites\")"
+                    "selector": "button:has-text(\"Remove demo sites\")"
                 }
             ]
         },
@@ -1219,6 +1219,57 @@
             "useCase": "A maintainer checks the generated homepage uses portable CMS data with presentation kept in package Blade.",
             "darkScreenshotPath": "packages/demo-kit/docs/screenshots/homepage-section-widget-dark.png",
             "viewport": "desktop"
+        },
+        {
+            "id": "demo-kit-close-up",
+            "title": "Close-up of the demo site plan.",
+            "package": "demo-kit",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "/admin/demo-kit",
+            "url": "/admin/demo-kit",
+            "required": true,
+            "waitFor": "button:has-text(\"Plan demo generation\")",
+            "interactions": [
+                {
+                    "type": "click",
+                    "selector": "button:has-text(\"Plan demo generation\")"
+                },
+                {
+                    "type": "waitFor",
+                    "selector": "[role=\"dialog\"] input[value=\"recommended\"]"
+                }
+            ],
+            "requiredViewport": {
+                "width": 640,
+                "height": 1000
+            },
+            "colorSchemes": ["light"],
+            "closeUp": {
+                "selector": ".fi-modal-window, [role=\"dialog\"]:visible",
+                "width": 640,
+                "height": 334,
+                "offsetY": 1,
+                "frame": {
+                    "ground": "mint",
+                    "part": {
+                        "x": 17,
+                        "y": 20,
+                        "width": 606,
+                        "height": 294
+                    },
+                    "focus": {
+                        "x": 32,
+                        "y": 132,
+                        "width": 440,
+                        "height": 104
+                    },
+                    "zoom": 1.08
+                }
+            },
+            "useCase": "Someone choosing an extension sees the demo site plan, large enough to read on a phone.",
+            "notes": "Leads the Marketplace gallery. The frame's part and focus are CSS pixels of the capture: look at the picture after a change to the screen.",
+            "screenshotPath": "packages/demo-kit/docs/screenshots/demo-kit-close-up.webp"
         }
     ]
 }

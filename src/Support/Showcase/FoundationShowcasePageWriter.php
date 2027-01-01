@@ -12,6 +12,8 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
+use Capell\DemoKit\Support\DemoPageCare;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Closure;
 
 /**
@@ -20,14 +22,48 @@ use Closure;
  */
 final class FoundationShowcasePageWriter
 {
+    /** One in the bin counts too: somebody put it there. */
     public function find(Site $site, string $fixture): ?Page
     {
-        $page = Page::query()
+        $pages = Page::query()
+            ->withTrashed()
             ->where('site_id', $site->getKey())
             ->where('meta->demo_fixture', $fixture)
+            ->oldest('id')
+            ->get();
+
+        return $pages->first(static fn (Page $page): bool => ! $page->trashed()) ?? $pages->first();
+    }
+
+    /**
+     * Makes the page, or leaves it out when somebody has a page of that name in its place or something else has its address.
+     * The command that runs says so.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function make(Site $site, string $name, array $data): ?Page
+    {
+        // The creator would find that page by its name and write over it.
+        $theirs = Page::query()
+            ->where('site_id', $site->getKey())
+            ->where('parent_id', $data['parent_id'] ?? null)
+            ->where('name', $name)
             ->first();
 
-        return $page instanceof Page ? $page : null;
+        if ($theirs instanceof Page) {
+            KeptRecords::note($theirs);
+
+            return null;
+        }
+
+        return DemoPageCare::orLeaveOut($name, static function () use ($site, $name, $data): Page {
+            /** @var Page $page */
+            $page = resolve(PageCreator::class)->createPage([...$data, 'name' => $name], $site, $site->languages);
+
+            SetupPageUrlsAction::run($page);
+
+            return $page->refresh();
+        });
     }
 
     /**
@@ -61,20 +97,14 @@ final class FoundationShowcasePageWriter
             $translations[(string) $language->code] = $this->translation($copy($language), $slug, $fixture);
         }
 
-        /** @var Page $page */
-        $page = resolve(PageCreator::class)->createPage([
-            'name' => $name,
+        return $this->make($site, $name, [
             'layout_id' => $layout->getKey(),
             'type_key' => PageTypeEnum::Default,
             'parent_id' => $parent?->getKey(),
             'visible_from' => now()->subDay()->format('Y-m-d'),
             'meta' => ['demo_fixture' => $fixture],
             'translations' => $translations,
-        ], $site, $languages);
-
-        SetupPageUrlsAction::run($page);
-
-        return $page->refresh();
+        ]);
     }
 
     /**

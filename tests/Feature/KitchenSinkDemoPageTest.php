@@ -203,7 +203,8 @@ it('installs the kitchen sink demo page on the services demo site when available
         ->and(Page::query()->where('name', 'Kitchen Sink Demo Page')->where('site_id', $services->getKey())->count())->toBe(1);
 });
 
-it('promotes legacy nested kitchen sink installs to the showcase url', function (): void {
+it('leaves both kitchen sink pages of an old demo, what stands below them and their addresses as they are', function (): void {
+    // Catches: a page without a record of who changed it going to the bin, and somebody's page below it getting a new address.
     $language = Language::factory()->english()->create();
     $site = Site::factory()
         ->language($language)
@@ -250,20 +251,21 @@ it('promotes legacy nested kitchen sink installs to the showcase url', function 
         ],
     ], $site, collect([$language]));
     SetupPageUrlsAction::run($legacyPage);
-    $child = Page::factory()->parent($legacyPage)->createOne();
+    $child = Page::factory()->site($site)->parent($legacyPage)->withTranslations($language)->createOne(['name' => 'Our own page']);
+    $addresses = static fn (): array => PageUrl::query()->where('site_id', $site->getKey())->orderBy('id')->pluck('url', 'pageable_id')->all();
+    $before = $addresses();
 
-    $page = InstallKitchenSinkDemoPageAction::run($site)->loadMissing(['children', 'pageUrl']);
+    InstallKitchenSinkDemoPageAction::run($site);
 
-    expect($page->getKey())->toBe($legacyParent->getKey())
-        ->and($page->name)->toBe('Kitchen Sink Demo Page')
-        ->and($page->parent_id)->toBeNull()
-        ->and($page->pageUrl?->url)->toBe('/kitchen-sink-showcase')
-        ->and($page->children)->toHaveCount(kitchenSinkExpectedContextPageCount() + 1)
-        ->and($child->refresh()->parent_id)->toBe($page->getKey())
-        ->and(CheckPageTreeAction::run()->isSound())->toBeTrue()
-        ->and(Page::query()->whereKey($legacyPage->getKey())->exists())->toBeFalse()
-        ->and(PageUrl::query()->where('url', '/kitchen-sink-showcase/kitchen-sink-demo')->exists())->toBeFalse()
-        ->and(PageUrl::query()->withTrashed()->where('url', '/kitchen-sink-showcase/kitchen-sink-demo')->whereNotNull('deleted_at')->exists())->toBeTrue();
+    expect($legacyParent->refresh())
+        ->name->toBe('Kitchen Sink Showcase')
+        ->parent_id->toBeNull()
+        ->and(Page::query()->whereKey($legacyPage->getKey())->sole()->parent_id)->toBe($legacyParent->getKey())
+        ->and($child->refresh()->parent_id)->toBe($legacyPage->getKey())
+        ->and($before)->toHaveCount(3)
+        ->and($addresses())->toBe($before)
+        ->and(Page::query()->where('name', 'Kitchen Sink Demo Page')->count())->toBe(1)
+        ->and(CheckPageTreeAction::run()->isSound())->toBeTrue();
 });
 
 it('repairs missing site domains for an existing kitchen sink site', function (): void {

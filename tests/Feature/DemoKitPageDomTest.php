@@ -2,13 +2,19 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Site;
+use Capell\DemoKit\Actions\BuildDemoGenerationReviewAction;
 use Capell\DemoKit\Filament\Pages\DemoKitPage;
+use Capell\DemoKit\Jobs\RunDemoKitGenerationJob;
 use Capell\DemoKit\Models\DemoKitGenerationRun;
+use Capell\DemoKit\Tests\Fixtures\GlobalDemoKitActor;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 it('reclaims an inactive run in the page journey without queueing again', function (string $status, string $entryPoint): void {
@@ -127,4 +133,83 @@ it('renders the review counts, collision warning, created links, and every durab
         ->assertSee('Generated Site')
         ->assertDontSee('/admin/sites/1/edit')
         ->assertSee(__('capell-demo-kit::page.public_page_unavailable'));
+});
+
+it('says why a generation was not started', function (): void {
+    Gate::before(fn (): bool => true);
+    // Demo sites belong to the whole installation, so with a site there it takes somebody who looks after every one.
+    Relation::morphMap(['demo_kit_actor' => GlobalDemoKitActor::class], merge: true);
+    $user = GlobalDemoKitActor::query()->whereKey(User::factory()->create()->getKey())->firstOrFail();
+    test()->actingAs($user);
+    Queue::fake();
+
+    $panel = Panel::make()->id('admin')->path('admin')->default();
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+    Filament::bootCurrentPanel();
+    Filament::setServingStatus();
+
+    Site::factory()->create(['name' => 'Our Own Site']);
+    $review = BuildDemoGenerationReviewAction::run(['sites' => ['Our Own Site'], 'languages' => ['en']], $user);
+
+    Livewire::test(DemoKitPage::class)
+        ->set('generationReview', $review->toArray())
+        ->set('generationReviewFingerprint', $review->fingerprint)
+        ->callAction('queueGeneration')
+        ->assertNotified(__('capell-demo-kit::actions.generation_collision'))
+        ->assertSet('generationStatus', null);
+
+    expect(DemoKitGenerationRun::query()->count())->toBe(0);
+    Queue::assertNotPushed(RunDemoKitGenerationJob::class);
+});
+
+function demoKitPageForEverySite(): Testable
+{
+    Gate::before(fn (): bool => true);
+    Relation::morphMap(['demo_kit_actor' => GlobalDemoKitActor::class], merge: true);
+    test()->actingAs(GlobalDemoKitActor::query()->whereKey(User::factory()->create()->getKey())->firstOrFail());
+
+    $panel = Panel::make()->id('admin')->path('admin')->default();
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+    Filament::bootCurrentPanel();
+    Filament::setServingStatus();
+
+    return Livewire::test(DemoKitPage::class);
+}
+
+it('lets the owner name the demo sites and choose their languages', function (): void {
+    demoKitPageForEverySite()
+        ->callAction('planGeneration', data: [
+            'profile' => 'custom', 'url' => 'https://demo.example.test', 'sites' => ['Rose Bakery'], 'languages' => ['de'],
+        ])
+        ->assertHasNoActionErrors()
+        ->assertSet('generationReview.options.sites', ['Rose Bakery'])
+        ->assertSet('generationReview.options.languages', ['de'])
+        ->assertSet('generationReview.counts.sites', 1);
+});
+
+it('says in the summary that the home page stays when the owner has a site', function (bool $hasOwnSite): void {
+    if ($hasOwnSite) {
+        Site::factory()->create(['name' => 'Our Own Site']);
+    }
+
+    $page = demoKitPageForEverySite()->callAction('planGeneration', data: ['profile' => 'recommended']);
+    $sentence = (string) __('capell-demo-kit::page.home_page_stays');
+
+    $hasOwnSite ? $page->assertSee($sentence) : $page->assertDontSee($sentence);
+})->with(['a site of the owner' => true, 'no site yet' => false]);
+
+it('shows no internal code of the plan', function (): void {
+    $page = demoKitPageForEverySite()->callAction('planGeneration', data: ['profile' => 'recommended']);
+    $code = $page->get('generationReviewFingerprint');
+    $html = (string) preg_replace('/wire:snapshot="[^"]*"/', '', $page->html());
+
+    expect($code)->toBeString()->toHaveLength(64)
+        ->and($html)->not->toContain((string) $code);
+
+    $component = $page->mountAction('queueGeneration')->instance();
+    $question = $component instanceof DemoKitPage ? $component->getMountedAction()?->getModalDescription() : null;
+
+    expect($question)->toBeString()->not->toBe('')->not->toContain((string) $code);
 });

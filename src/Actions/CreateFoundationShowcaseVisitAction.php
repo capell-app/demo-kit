@@ -53,7 +53,8 @@ final class CreateFoundationShowcaseVisitAction
             ],
         );
 
-        if (! $parent instanceof Page) {
+        // What somebody put in the bin takes the pages below it along.
+        if (! $parent instanceof Page || $parent->trashed()) {
             return null;
         }
 

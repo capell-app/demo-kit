@@ -8,6 +8,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseMediaAction;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
 
@@ -28,71 +29,67 @@ final class DemoMediaMetadata
     public const array Reserved = [CreateFoundationShowcaseMediaAction::Image];
 
     /**
-     * Bundled files whose content is identical to another bundled file, mapped to that file's name.
-     * Media health compares content, so the two names count as one photograph.
+     * Pictures the package no longer brings. An existing demo may still show them, and they stay the demo's own there.
      *
-     * @var array<string, string>
+     * @var list<string>
      */
-    public const array Twins = [
-        'falcon' => 'bald-eagle',
-        'tamias-squirrel' => 'squirrels',
+    private const array Former = [
+        'american-crocodile', 'animals', 'bald-eagle', 'barn-owl', 'bulldog', 'burmese', 'crested-gecko', 'crocodiles',
+        'german-shepherd', 'gold-retriever', 'golden-eagle', 'great-white-shark', 'hammerhead-shark', 'humpback-anglerfish',
+        'iguana', 'lizards', 'poodle', 'siamese', 'siberian-husky', 'snakes', 'snowy-owl', 'sphynx', 'springer-spaniel',
+        'squirrels', 'tamias-squirrel', 'tench', 'tortoise', 'whale-shark', 'yellow-tang',
     ];
 
     /** @var array<string, string> */
     private const array Alt = [
-        'american-crocodile' => 'A crocodile lying on a sandy riverbank, with two pelicans standing behind it.',
-        'animals' => 'A starfish on the sandy seabed under rippling sunlight.',
-        'bald-eagle' => 'A sea eagle swooping low over the water with its talons forward.',
-        'barn-owl' => 'A barn owl perched on a broken branch.',
-        'birds' => 'A flock of Canada geese in flight against a pale sky.',
-        'bulldog' => 'A white bulldog standing on a lawn and facing the camera.',
-        'burmese' => 'A tabby cat resting in a woven basket bed by a window.',
-        'cats' => 'Four cats sitting on a kitchen worktop.',
-        'crested-gecko' => 'A crested gecko climbing over the end of a branch.',
-        'crocodiles' => 'A crocodile resting on a sandy riverbank with its mouth slightly open.',
-        'deers' => 'A herd of fallow deer resting under spreading tree branches.',
-        'dogs' => 'Two dogs looking up against a blue sky.',
+        'birds' => 'A flock of knots in flight against a blue sky with pale clouds.',
+        'cats' => 'Two cats curled up together in a wicker basket.',
+        'deers' => 'A fallow deer resting in the shade between tall trees.',
+        'dogs' => 'Two wolfdogs lying on a rock beside the sea.',
         'eagles' => 'A bald eagle flying across a clear blue sky.',
-        'falcon' => 'A sea eagle swooping low over the water with its talons forward.',
-        'fish' => 'A shoal of silver fish swimming in blue water.',
-        'fresh-water' => 'Red, white and black koi carp gathered at the surface of a pond.',
-        'german-shepherd' => 'Two German shepherds sitting side by side in long grass.',
-        'gold-retriever' => 'A golden retriever running along a beach.',
-        'golden-eagle' => 'A bald eagle soaring with its wings outstretched.',
-        'great-white-shark' => 'A great white shark swimming just below the surface.',
-        'hammerhead-shark' => 'A hammerhead shark swimming through blue water.',
-        'hedgehog' => 'A hedgehog walking over grass and fallen leaves.',
-        'humpback-anglerfish' => 'A humpback whale leaping out of the water.',
-        'iguana' => 'A green iguana on the tiled edge of a swimming pool.',
-        'lizards' => 'A lizard with an orange head and blue body on sunlit ground.',
-        'mammals' => 'Two elephants walking through dry savannah grass.',
-        'owls' => 'Three young owls perched in a row on a branch.',
-        'poodle' => 'A small curly-haired white dog running across grass.',
-        'pricing' => 'A desk with a laptop below a wall display of pricing plan cards.',
-        'red-squirrel' => 'A red squirrel holding a nut on the grass.',
-        'reptiles' => 'Two young crocodiles on a rock.',
-        'salt-water' => 'A crocodile lying on a muddy bank among reeds.',
-        'sharks' => 'Several sharks swimming in open blue water.',
-        'siamese' => 'A Siamese cat with blue eyes lying on a striped duvet.',
-        'siberian-husky' => 'A Siberian husky lying in the snow with its tongue out.',
-        'snakes' => 'A bright green snake coiled over a branch.',
-        'snowy-owl' => 'A snowy owl sitting on snow while flakes fall.',
-        'sphynx' => 'A hairless Sphynx cat standing on a windowsill.',
-        'springer-spaniel' => 'A brown and white springer spaniel standing in woodland.',
-        'squirrels' => 'A grey squirrel sitting on a wooden post.',
-        'tamias-squirrel' => 'A grey squirrel sitting on a wooden post.',
-        'tawny-owl' => 'Two owls huddled together on a tree stump.',
-        'tench' => 'A large shoal of small fish swimming beside kelp.',
-        'tortoise' => 'A tortoise walking among green leaves.',
-        'whale-shark' => 'A whale shark swimming near the surface.',
-        'yellow-tang' => 'A yellow tang swimming above a reef.',
+        'falcon' => 'A peregrine falcon flying below broken cloud.',
+        'fish' => 'A shoal of fish seen from above in clear, shallow water.',
+        'fresh-water' => 'Orange, white and black koi carp gathered at the surface of a pond.',
+        'hedgehog' => 'A hedgehog walking over fallen leaves and twigs.',
+        'mammals' => 'An elephant and its calf walking among low bushes.',
+        'owls' => 'A burrowing owl perched on a thistle in a dry meadow.',
+        'pricing' => 'A desk with a laptop, a lamp and stacks of books and papers.',
+        'red-squirrel' => 'A red squirrel eating on a woodland floor with patches of snow.',
+        'reptiles' => 'An American crocodile facing the camera with its teeth showing.',
+        'salt-water' => 'A saltwater crocodile sliding down a muddy bank into the water.',
+        'sharks' => 'A grey reef shark swimming past a coral reef, with another behind it.',
+        'tawny-owl' => 'A tawny owl perched on a bare branch.',
     ];
+
+    /** @var array<string, string>|null */
+    private static ?array $makers = null;
+
+    /** Whether the demo brought the picture, by its name in the package or by the credit it was given. */
+    public static function isTheDemos(Media $media): bool
+    {
+        $fileName = (string) $media->file_name;
+        $name = pathinfo($fileName, PATHINFO_FILENAME);
+
+        return HomepageDemoImages::altForFile($fileName) !== null
+            || isset(self::Alt[$name])
+            || in_array($name, self::Former, true)
+            || Translation::query()->whereMorphedTo('translatable', $media)->get()
+                ->contains(static fn (Translation $words): bool => data_get($words->meta, 'credit') === self::Credit);
+    }
 
     public static function altFor(string $fileName): string
     {
         $name = pathinfo($fileName, PATHINFO_FILENAME);
 
-        return self::Alt[$name] ?? 'Demo photograph: ' . Str::of($name)->replace(['-', '_'], ' ')->lower()->toString() . '.';
+        return HomepageDemoImages::altForFile($fileName) ?? self::Alt[$name] ?? 'Demo photograph: ' . Str::of($name)->replace(['-', '_'], ' ')->lower()->toString() . '.';
+    }
+
+    /** The maker of the photograph, as recorded in demo-assets.json. A picture without a record is credited to the demo. */
+    public static function creditFor(string $fileName): string
+    {
+        self::$makers ??= self::recordedMakers();
+
+        return self::$makers[$fileName] ?? self::Credit;
     }
 
     /**
@@ -120,7 +117,7 @@ final class DemoMediaMetadata
             }
 
             $meta['alt'] = filled($meta['alt'] ?? null) ? $meta['alt'] : self::altFor((string) $media->file_name);
-            $meta['credit'] = filled($meta['credit'] ?? null) ? $meta['credit'] : self::Credit;
+            $meta['credit'] = filled($meta['credit'] ?? null) ? $meta['credit'] : self::creditFor((string) $media->file_name);
             $translation->meta = $meta;
             $translation->save();
         }
@@ -140,19 +137,35 @@ final class DemoMediaMetadata
             return null;
         }
 
-        $photograph = fn (string $name): string => self::Twins[$name] ?? $name;
-        $names = [...$candidates, ...array_keys(self::Twins), ...array_values(self::Twins)];
         $used = [];
 
-        foreach (Media::query()->whereIn('file_name', array_map(fn (string $name): string => $name . '.' . $extension, $names))->pluck('file_name') as $fileName) {
+        foreach (Media::query()->whereIn('file_name', array_map(fn (string $name): string => $name . '.' . $extension, $candidates))->pluck('file_name') as $fileName) {
             if (is_string($fileName)) {
-                $used[] = $photograph(pathinfo($fileName, PATHINFO_FILENAME));
+                $used[] = pathinfo($fileName, PATHINFO_FILENAME);
             }
         }
 
-        $unused = array_values(array_filter($candidates, fn (string $name): bool => ! in_array($photograph($name), $used, true)));
+        $unused = array_values(array_diff($candidates, $used));
         $pool = $unused === [] ? $candidates : $unused;
 
         return $pool[random_int(0, count($pool) - 1)];
+    }
+
+    /** @return array<string, string> */
+    private static function recordedMakers(): array
+    {
+        $assets = data_get(File::json(dirname(__DIR__, 2) . '/demo-assets.json'), 'assets');
+        $makers = [];
+
+        foreach (is_array($assets) ? $assets : [] as $asset) {
+            $file = data_get($asset, 'file');
+            $maker = data_get($asset, 'provenance.maker');
+
+            if (is_string($file) && is_string($maker)) {
+                $makers[basename($file)] = $maker;
+            }
+        }
+
+        return $makers;
     }
 }

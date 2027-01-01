@@ -74,10 +74,21 @@ final class DemoPageContentAssetSections
             'intro' => $this->stringValue($meta['intro'] ?? ''),
             'items' => $this->items($meta['items'] ?? []),
             'metrics' => $this->items($meta['metrics'] ?? []),
+            'steps_title' => $this->stringValue($meta['steps_title'] ?? ''),
             'steps' => $this->items($meta['steps'] ?? []),
+            'image' => HomepageDemoImages::picture($this->stringValue($meta['image'] ?? '')),
             'filters' => $this->strings($meta['filters'] ?? []),
-            'cta' => is_array($meta['cta'] ?? null) ? $meta['cta'] : [],
+            'cta' => $this->link($meta['cta'] ?? []),
         ];
+    }
+
+    /** @return array<string, string> */
+    private function link(mixed $link): array
+    {
+        $label = is_array($link) ? $this->stringValue($link['label'] ?? '') : '';
+        $href = is_array($link) ? $this->stringValue($link['href'] ?? '') : '';
+
+        return $label === '' || $href === '' ? [] : ['label' => $label, 'href' => DemoPageLinks::onThisSite($href)];
     }
 
     /**

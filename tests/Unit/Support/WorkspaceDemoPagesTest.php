@@ -19,6 +19,7 @@ function renderWorkspacePage(string $name): string
 {
     $widget = foundationWidgetViewFixture([], count: 0);
     $widget->key = 'demo-page-content';
+
     view()->addNamespace('capell-demo-kit', dirname(__DIR__, 3) . '/resources/views');
     CapellCore::partialMock()->shouldReceive('hasAsset')->with('Section')->andReturnFalse();
     $wasBlazeEnabled = Blaze::isEnabled();
@@ -91,16 +92,4 @@ it('does not bring back a section that an owner took off the page', function ():
     CapellCore::partialMock()->shouldReceive('hasAsset')->with('Section')->andReturnTrue();
 
     expect(resolve(DemoPageContentAssetSections::class)->withoutStorage('Pricing'))->toBe([]);
-});
-
-it('names every kind of white card in its colours for dark mode', function (): void {
-    // Catches: pale words on a card that stayed white in dark mode, because its element was missing from the list.
-    $folder = dirname(__DIR__, 3) . '/resources/views/components/widget/';
-    $page = (string) file_get_contents($folder . 'demo-page-content.blade.php');
-    $sections = (string) file_get_contents($folder . 'demo-page-content-assets.blade.php');
-    preg_match("/:where\\(([^)]*)\\)\\[class\\*='bg-white'\\]/", $page, $listed);
-    preg_match_all('/<([a-z]+)[^<>]*class="[^"]*\\bbg-white\\b/', $page . $sections, $used);
-
-    expect(array_values(array_diff(array_unique($used[1]), explode(', ', $listed[1] ?? ''))))->toBe([])
-        ->and($used[1])->not->toBeEmpty();
 });

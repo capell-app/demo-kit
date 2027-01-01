@@ -32,7 +32,7 @@ final class DemoProfileData extends Data
             seed: config('capell-demo-kit.seed'),
             counts: config('capell-demo-kit.counts'),
             minimumWidgetCount: (int) config('capell-demo-kit.health.minimum_widget_count', 5),
-            minimumMediaCount: (int) config('capell-demo-kit.health.minimum_media_count', 8),
+            minimumMediaCount: (int) config('capell-demo-kit.health.minimum_media_count', 3),
             homepageOpeningWidgetKeys: self::stringList(config('capell-demo-kit.health.homepage_opening_widget_keys'), [
                 'capell-home-hero-command-center',
             ]),

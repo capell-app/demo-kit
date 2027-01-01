@@ -15,6 +15,7 @@ use Capell\DemoKit\Actions\CreateFoundationShowcaseArticleAction;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseBookingAction;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseMediaAction;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseVisitAction;
+use Capell\DemoKit\Actions\HasOwnSiteBesideDemoAction;
 use Capell\DemoKit\Bridges\Navigation\DemoNavigationBridge;
 use Capell\DemoKit\LayoutBuilder\Data\DemoSitePlanData;
 use Capell\DemoKit\Support\Creator\DemoCreator;
@@ -72,8 +73,11 @@ class CreateLayoutBuilderDemoSiteAction
         }
 
         if ($site->default) {
-            // As one step: a first run that stopped halfway would look like a layout somebody had rearranged.
-            DB::transaction(fn () => $this->setupHomepage($homePage));
+            if (! HasOwnSiteBesideDemoAction::run($site)) {
+                // As one step: a first run that stopped halfway would look like a layout somebody had rearranged.
+                DB::transaction(fn () => $this->setupHomepage($homePage));
+            }
+
             CreateFoundationShowcaseArticleAction::run($site);
             CreateFoundationShowcaseVisitAction::run($site);
             CreateFoundationShowcaseMediaAction::run($site);

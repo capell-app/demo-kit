@@ -5,10 +5,10 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "d67b59c28697cf2a2b85cb54118963f304f4e0ec",
+                "commit": "13a962f7a6c0e0be266f4b603c93f171c05a8bf1",
                 "providers": {
                     "Providers/ConsoleServiceProvider.php": "e5110f5a76a795ba136addb2b18e9cc5eb0defd965aa732ad9e0bb9ee2f5cead",
-                    "Providers/DemoKitServiceProvider.php": "7e675eb6117df182644b455aae9103b38152cb82d6d5cdaebef96e9d8d062080",
+                    "Providers/DemoKitServiceProvider.php": "0b294958873a7b444dc0b2a72020a5ff77fb83f798e537abbcad41ea853ed270",
                     "Providers/MigrationMetadataServiceProvider.php": "51e6703b723e82d41fcb88777e51fd541203d04b0136628a026dea00294dc73d"
                 },
                 "configure": null
@@ -63,7 +63,7 @@
                         "health.homepage_opening_widget_keys": [
                             "capell-home-hero-command-center"
                         ],
-                        "health.minimum_media_count": 8,
+                        "health.minimum_media_count": 3,
                         "health.minimum_widget_count": 5,
                         "health.placeholder_labels": [
                             "AP Card Grid",
@@ -85,7 +85,7 @@
                         "kitchen_sink.context_page_count": 24,
                         "kitchen_sink.eager_widget_limit": 20,
                         "kitchen_sink.target_widget_count": 120,
-                        "presentation_mode": true,
+                        "presentation_mode": false,
                         "result_links": false,
                         "seed": null
                     }
@@ -421,6 +421,7 @@
                                         }
                                     }
                                 ],
+                                "source": "automatic",
                                 "words": [
                                     "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
                                     "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
@@ -452,6 +453,7 @@
                                         }
                                     }
                                 ],
+                                "source": "page",
                                 "words": [
                                     "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
                                     "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
@@ -483,6 +485,7 @@
                                         }
                                     }
                                 ],
+                                "source": "written",
                                 "words": [
                                     "<package:layout-builder>/src/Support/Widgets/WidgetPickerCopyRegistry.php",
                                     "static Capell\\LayoutBuilder\\Support\\Widgets\\WidgetPickerCopyRegistry():string",
@@ -493,6 +496,11 @@
                                     }
                                 ]
                             }
+                        },
+                        "drawn": {
+                            "capell-demo-kit.widget.kitchen-sink-livewire-stress": [],
+                            "capell.widget.demo-page-content": [],
+                            "capell.widget.homepage-section": ["picture"]
                         }
                     }
                 },
@@ -586,7 +594,7 @@
                         "health.homepage_opening_widget_keys": [
                             "capell-home-hero-command-center"
                         ],
-                        "health.minimum_media_count": 8,
+                        "health.minimum_media_count": 3,
                         "health.minimum_widget_count": 5,
                         "health.placeholder_labels": [
                             "AP Card Grid",
@@ -608,7 +616,7 @@
                         "kitchen_sink.context_page_count": 24,
                         "kitchen_sink.eager_widget_limit": 20,
                         "kitchen_sink.target_widget_count": 120,
-                        "presentation_mode": true,
+                        "presentation_mode": false,
                         "result_links": false,
                         "seed": null
                     }

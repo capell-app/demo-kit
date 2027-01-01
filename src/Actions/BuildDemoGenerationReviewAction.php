@@ -78,6 +78,7 @@ final class BuildDemoGenerationReviewAction
             )),
             mediaCount: $this->mediaCount($plan),
             collisions: $collisions,
+            homePageStays: HasOwnSiteBesideDemoAction::run(),
         );
     }
 

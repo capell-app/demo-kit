@@ -30,18 +30,14 @@ it('fills the home page with the words of a small organisation and none about th
     }
 });
 
-it('says once, in the last section, that this is a sample site and where to change it', function (): void {
+it('leaves the word that this is a sample to the footer, and keeps the note on a page that has it', function (): void {
     $key = 'capell-home-final-cta';
-    $note = HomepageDemoContent::forWidget($key)['note'] ?? null;
-    throw_unless(is_string($note), RuntimeException::class, 'The last section has no note.');
-    expect($note)->toContain('sample site');
-
     $new = renderHomepageWidget(new Widget(['key' => $key, 'meta' => ['content' => HomepageDemoContent::forWidget($key)]]));
-    // Catches: the line showing up on a page whose owner wrote its words before the line existed.
-    $older = renderHomepageWidget(new Widget(['key' => $key, 'meta' => ['content' => ['heading' => 'Our own heading']]]));
+    // Catches: the line taken from the home page of a demo that was made with it.
+    $older = renderHomepageWidget(new Widget(['key' => $key, 'meta' => ['content' => ['heading' => 'Our own heading', 'note' => 'This is a sample site.']]]));
 
-    expect($new)->toContain(e($note))
-        ->and($older)->toContain('Our own heading')->not->toContain('sample site');
+    expect($new)->not->toContain('sample site')
+        ->and($older)->toContain('Our own heading')->toContain('This is a sample site.');
 });
 
 it('puts the edited list of the opening section in place of the sample list', function (): void {

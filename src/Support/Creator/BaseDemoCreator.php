@@ -16,9 +16,13 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\TableName;
+use Capell\DemoKit\Actions\DummyContentGeneratorAction;
+use Capell\DemoKit\Actions\IsSiteMadeByDemoAction;
 use Capell\DemoKit\Bridges\Navigation\DemoNavigationBridge;
 use Capell\DemoKit\Providers\DemoKitServiceProvider;
 use Capell\DemoKit\Support\DemoMediaMetadata;
+use Capell\DemoKit\Support\DemoPageCare;
+use Capell\DemoKit\Support\HomepageDemoImages;
 use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Actions\CreateHeroWidgetAction;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
@@ -56,15 +60,6 @@ abstract class BaseDemoCreator
     protected const string NavigationPackage = 'capell-app/navigation';
 
     protected const string FormBuilderPackage = 'capell-app/form-builder';
-
-    protected const array StandardFooterPageNames = [
-        'Integrations',
-        'Locations',
-        'Partners',
-        'Roadmap',
-        'Governance',
-        'Training',
-    ];
 
     /** @var class-string<Language> */
     public string $languageModel;
@@ -225,6 +220,26 @@ abstract class BaseDemoCreator
         }
     }
 
+    /**
+     * Whether a run may write the page: nobody changed it, its sections or what stands around it.
+     *
+     * @param  array<string, mixed>  $data  What the demo wants to write.
+     */
+    public function mayWriteDemoPage(Page $page, array $data = []): bool
+    {
+        if (! DemoPageCare::mayWrite($page, $data)) {
+            return false;
+        }
+
+        if ($this->hasOnlyDemoSections($page)) {
+            return true;
+        }
+
+        KeptRecords::note($page);
+
+        return false;
+    }
+
     protected static function ensureStorageDemoResources(): string
     {
         return resolve(DemoResourceResolver::class)->ensureStorageDemoResources();
@@ -233,6 +248,46 @@ abstract class BaseDemoCreator
     protected static function assertSafeDemoZipEntries(ZipArchive $zip): void
     {
         resolve(DemoResourceResolver::class)->assertSafeDemoZipEntries($zip);
+    }
+
+    /** Whether the page has the sections that the demo gave it, unchanged, and no other. */
+    protected function hasOnlyDemoSections(Page $page): bool
+    {
+        $placements = WidgetAsset::query()
+            ->where('pageable_id', $page->getKey())
+            ->where('pageable_type', $page->getMorphClass())
+            ->get();
+
+        if ($placements->isEmpty()) {
+            // A record of a section that is no longer there says that somebody took it off the page.
+            return collect(array_keys((array) $page->admin))
+                ->doesntContain(fn (int|string $mark): bool => str_starts_with((string) $mark, $this->pageSectionMark('')));
+        }
+
+        return $placements->every(fn (WidgetAsset $placement): bool => ($placement->meta['demo_kit_seed'] ?? false) === true
+            && (! CapellCore::hasAsset('Section') || $this->isUntouchedPageSection($page, $placement)));
+    }
+
+    /** Gives a page the photograph that belongs to its words, unless it has a picture. */
+    protected function createPhotograph(Page $page, string $picture): void
+    {
+        $file = HomepageDemoImages::path($picture);
+
+        if ($file === null || ! File::exists($file) || $this->hasExistingMedia($page, MediaCollectionEnum::Image)) {
+            return;
+        }
+
+        // The section names the photograph itself, so a second site shows it without a second copy in the library.
+        if (Media::query()->where('file_name', basename($file))->exists()) {
+            return;
+        }
+
+        $media = $page->addMedia($file)
+            ->preservingOriginal()
+            ->withCustomProperties($this->imageDimensions($file))
+            ->toMediaCollection(MediaCollectionEnum::Image->value);
+
+        DemoMediaMetadata::apply($media);
     }
 
     protected function requireBlueprint(?Blueprint $blueprint, string $description): Blueprint
@@ -277,7 +332,8 @@ abstract class BaseDemoCreator
                 fn (BuilderContract $query): BuilderContract => $query->whereIn(TableName::resolve('translations') . '.language_id', $language_ids),
             )
             ->whereNot(TableName::resolve('sites') . '.id', $site->id)
-            ->get();
+            ->get()
+            ->filter(static fn (Site $relatedSite): bool => IsSiteMadeByDemoAction::run($relatedSite));
     }
 
     /**
@@ -382,10 +438,9 @@ abstract class BaseDemoCreator
     }
 
     /**
-     * Writes the sections that the demo keeps for one page, and leaves alone each one that somebody changed or took off
-     * the page. On a page of somebody's own, or one they changed, nothing is added or taken away.
+     * Writes the sections that the demo keeps for one page. Only for a page that {@see mayWriteDemoPage} allows.
      */
-    protected function syncDemoPageContentAssets(Page $page, string $name, bool $mayCreate = true): void
+    protected function syncDemoPageContentAssets(Page $page, string $name): void
     {
         if (! CapellCore::hasAsset('Section') || ! Schema::hasTable(resolve($this->contentModel)->getTable())) {
             return;
@@ -400,7 +455,7 @@ abstract class BaseDemoCreator
         $widget = $this->ensureDemoPageContentWidget();
         $activeKeys = array_column($definitions, 'key');
 
-        DB::transaction(function () use ($activeKeys, $widget, $definitions, $page, $mayCreate): void {
+        DB::transaction(function () use ($activeKeys, $widget, $definitions, $page): void {
             /** @var Collection<int, WidgetAsset> $placed */
             $placed = $widget->assets()
                 ->where([
@@ -423,7 +478,7 @@ abstract class BaseDemoCreator
                 $placement = $placed->first(fn (WidgetAsset $asset): bool => ($asset->meta['demo_page_asset_key'] ?? null) === $key);
                 $mayWrite = $placement instanceof WidgetAsset
                     ? $this->isUntouchedPageSection($page, $placement)
-                    : $mayCreate && ! DemoFingerprint::isMarked($page, $this->pageSectionMark($key));
+                    : ! DemoFingerprint::isMarked($page, $this->pageSectionMark($key));
 
                 if ($mayWrite) {
                     $this->writeDemoPageSection($page, $widget, $key, $definition, $order, $placement);
@@ -462,7 +517,9 @@ abstract class BaseDemoCreator
                 'intro' => $definition['intro'],
                 'items' => $definition['items'] ?? [],
                 'metrics' => $definition['metrics'] ?? [],
+                'steps_title' => $definition['steps_title'] ?? '',
                 'steps' => $definition['steps'] ?? [],
+                'image' => $definition['image'] ?? '',
                 'filters' => $definition['filters'] ?? [],
                 'cta' => $definition['cta'] ?? [],
             ],
@@ -515,15 +572,8 @@ abstract class BaseDemoCreator
     protected function isUntouchedPageSection(Page $page, WidgetAsset $placement): bool
     {
         $key = data_get($placement->meta, 'demo_page_asset_key');
-        $title = data_get($placement->meta, 'title');
 
-        if (is_string($key) && DemoFingerprint::matches($page, $this->pageSectionContent($placement), $this->pageSectionMark($key))) {
-            return true;
-        }
-
-        KeptRecords::noteItem($placement, is_string($title) ? sprintf('%s (%s)', $title, $page->name) : $page->name);
-
-        return false;
+        return is_string($key) && DemoFingerprint::matches($page, $this->pageSectionContent($placement), $this->pageSectionMark($key));
     }
 
     /** @return array<string, mixed> */
@@ -557,211 +607,34 @@ abstract class BaseDemoCreator
             ]];
         }
 
-        $definitions = [
-            'Services' => [
-                'variant' => 'services-workbench',
-                'layout' => 'services-workbench',
-                'eyebrow' => 'Services atelier',
-                'title' => 'Implementation services for complex Capell rollouts',
-                'intro' => 'Content modelling, migration paths, layout architecture, package boundaries, and launch verification stay connected in one delivery path.',
-                'items' => [
-                    ['label' => 'Audit board', 'title' => 'Content model review', 'copy' => 'Map pages, assets, routes, redirects, and ownership before implementation starts.'],
-                    ['label' => 'Build board', 'title' => 'Layout architecture', 'copy' => 'Create reusable widgets that editors can compose without breaking public output.'],
-                    ['label' => 'Launch board', 'title' => 'Release checks', 'copy' => 'Verify cache, navigation, search, SEO, and anonymous page safety before handover.'],
-                ],
-                'metrics' => [
-                    ['value' => '6 wk', 'label' => 'typical build sprint'],
-                    ['value' => '12+', 'label' => 'page shapes mapped'],
-                    ['value' => '0', 'label' => 'admin metadata leaks'],
-                    ['value' => '4', 'label' => 'handover checkpoints'],
-                ],
-                'steps' => [
-                    ['label' => '01', 'title' => 'Audit the content model', 'copy' => 'Inventory pages, media, routes, redirects, permissions, integrations, and editorial risks.'],
-                    ['label' => '02', 'title' => 'Shape reusable layouts', 'copy' => 'Turn page intent into governed sections instead of another stack of bespoke templates.'],
-                    ['label' => '03', 'title' => 'Build package-owned surfaces', 'copy' => 'Keep Blade, render data, cache, and tests close to the package that owns the behaviour.'],
-                    ['label' => '04', 'title' => 'Verify public output', 'copy' => 'Check anonymous rendering, navigation, search, SEO, and visual regressions before handover.'],
-                ],
-            ],
-            'Team' => [
-                'variant' => 'team-capability',
-                'layout' => 'proof-board',
-                'eyebrow' => 'Delivery team',
-                'title' => 'Implementation specialists for Capell websites',
-                'intro' => 'A capability-led profile board that maps roles to the work needed for flexible Capell sites.',
-                'items' => [
-                    ['label' => 'Strategy', 'title' => 'CMS architecture', 'copy' => 'Owns page models, routes, package boundaries, and release shape.'],
-                    ['label' => 'Frontend', 'title' => 'Public rendering', 'copy' => 'Builds Tailwind and Blade surfaces that stay clean for visitors.'],
-                    ['label' => 'Publishing', 'title' => 'Workflow setup', 'copy' => 'Connects Filament editing, preview, approval, and handover.'],
-                ],
-            ],
-            'Testimonials' => [
-                'variant' => 'testimonial-proof',
-                'layout' => 'quote-board',
-                'eyebrow' => 'Customer proof',
-                'title' => 'What Capell builders say',
-                'intro' => 'Outcome proof grouped by the people who need the CMS to work every day.',
-                'items' => [
-                    ['label' => 'Agency', 'title' => 'Faster rebuilds', 'copy' => 'Reusable widgets reduced one-off template work across the site.'],
-                    ['label' => 'Editor', 'title' => 'Clear ownership', 'copy' => 'Teams can update copy and media without touching implementation details.'],
-                    ['label' => 'Engineering', 'title' => 'Cleaner releases', 'copy' => 'Public output remains cacheable and separate from admin tooling.'],
-                ],
-            ],
-            'Projects' => [
-                'variant' => 'project-index',
-                'layout' => 'project-index',
-                'eyebrow' => 'Project library',
-                'title' => 'Capell implementation project library',
-                'intro' => 'Structured project cards that pair scope, outcome, and delivery evidence.',
-                'items' => [
-                    ['label' => 'Case study', 'title' => 'Layout builder redesign', 'copy' => 'A flexible page system rebuilt around reusable sections and assets.'],
-                    ['label' => 'Migration', 'title' => 'Resource library import', 'copy' => 'Structured content and redirects moved into a governed CMS workflow.'],
-                    ['label' => 'Launch', 'title' => 'Static delivery rollout', 'copy' => 'Cache generation and public verification before handover.'],
-                ],
-            ],
-            'Project Detail' => [
-                'variant' => 'project-detail',
-                'layout' => 'case-study',
-                'eyebrow' => 'Project detail',
-                'title' => 'Layout builder redesign for a flexible Capell website',
-                'intro' => 'A case-study narrative that explains brief, scope, solution, and outcome without hard-coding that story into CMS prose.',
-                'steps' => [
-                    ['label' => 'Brief', 'title' => 'Reusable page sections', 'copy' => 'Keep existing content intent while improving layout ownership.'],
-                    ['label' => 'Solution', 'title' => 'Package-owned rendering', 'copy' => 'Editors compose sections while developers keep the public surface in Blade.'],
-                    ['label' => 'Outcome', 'title' => 'Cleaner publishing', 'copy' => 'Safer composition, clearer QA, and a documented release path.'],
-                ],
-            ],
-            'Platform Architecture' => [
-                'variant' => 'platform-architecture',
-                'layout' => 'architecture-layers',
-                'eyebrow' => 'Architecture',
-                'title' => 'Platform architecture for maintainable CMS delivery',
-                'intro' => 'A layered technical page that separates content records, layouts, render data, public components, and package extension points.',
-                'items' => [
-                    ['label' => 'Core', 'title' => 'Content records', 'copy' => 'Pages, translations, media, layouts, and URLs stay structured.'],
-                    ['label' => 'Theme', 'title' => 'Public rendering', 'copy' => 'Blade components own the frontend surface and cacheable output.'],
-                    ['label' => 'Package', 'title' => 'Extension points', 'copy' => 'Packages add behaviour without leaking admin concerns to visitors.'],
-                ],
-            ],
-            'FAQ' => [
-                'variant' => 'faq-support',
-                'layout' => 'faq-support',
-                'eyebrow' => 'Support layout',
-                'title' => 'Frequently Asked Questions without a hero dependency',
-                'intro' => 'A calm support page with native disclosure sections and clear next-step guidance.',
-                'items' => [
-                    ['label' => 'Question', 'title' => 'Can a page skip the hero entirely?', 'copy' => 'Yes. Pages can render directly into support, article, pricing, or project layouts.'],
-                    ['label' => 'Question', 'title' => 'Where does the designed markup live?', 'copy' => 'The demo page-content widget owns the Blade presentation. The database stores portable content only.'],
-                    ['label' => 'Question', 'title' => 'Can editors still update the copy?', 'copy' => 'Yes. Saved page content renders before the template-specific proof modules.'],
-                ],
-            ],
-        ];
-
-        if (in_array($name, self::StandardFooterPageNames, true)) {
-            return [[
-                'key' => Str::slug($name) . '-footer-route',
-                'variant' => 'compact-footer-route',
-                'layout' => 'compact-route',
-                'eyebrow' => $name,
-                'title' => sprintf('%s content with local proof and reusable route structure', $name),
-                'intro' => 'A compact footer-page pattern with portable editorial copy, local proof cards, and consistent navigation structure.',
-                'items' => [
-                    ['label' => 'Route signal', 'title' => 'Mapped', 'copy' => 'Content, routes, and ownership are visible.'],
-                    ['label' => 'Public proof', 'title' => 'Verified', 'copy' => 'Output can be checked before handover.'],
-                ],
-            ]];
-        }
-
-        if (in_array($name, ['Compliance', 'Sustainability'], true)) {
-            return [[
-                'key' => Str::slug($name) . '-location-detail',
-                'variant' => Str::slug($name) . '-location-detail',
-                'layout' => 'compact-route',
-                'eyebrow' => 'Location detail',
-                'title' => $name === 'Compliance'
-                    ? 'Compliance content for regional obligations'
-                    : 'Sustainability content for local initiatives',
-                'intro' => $name === 'Compliance'
-                    ? 'Local teams can explain regional obligations, review cadence, policy ownership, and evidence without changing the shared location model.'
-                    : 'Local initiatives, measurements, and proof points stay consistent across the network while remaining editable by regional owners.',
-                'items' => [
-                    ['label' => 'Owner', 'title' => 'Local editor', 'copy' => 'Regional teams maintain evidence without changing the shared rendering system.'],
-                    ['label' => 'Cadence', 'title' => 'Reviewed quarterly', 'copy' => 'Governed proof stays close to the local publishing workflow.'],
-                ],
-            ]];
-        }
-
-        if (! array_key_exists($name, $definitions)) {
-            return [];
-        }
-
-        $definition = $definitions[$name];
-
-        return [[
-            'key' => Str::slug($name) . '-' . $definition['variant'],
-            ...$definition,
-        ]];
+        return [];
     }
 
     protected function layoutForDemoPage(string $name): ?Layout
     {
         $name = $this->canonicalDemoPageName($name);
         $demoPageContentWidget = $this->ensureDemoPageContentWidget();
-        $pageBottomBannerWidget = $this->ensurePageBottomBannerWidget();
+        // The article page of an earlier demo ends with it.
+        $this->ensurePageBottomBannerWidget();
 
-        $templateLayouts = [
-            'About Us' => ['capell-demo-about', 'Capell Demo About', true],
-            'Homepage 2' => ['capell-demo-homepage-2', 'Capell Demo Homepage 2', false],
-            'Services' => ['capell-demo-services', 'Capell Demo Services', true],
-            'Team' => ['capell-demo-team', 'Capell Demo Team', true],
-            'FAQ' => ['capell-demo-faq-no-hero', 'Capell Demo FAQ Without Hero', true],
-            'Pricing' => ['capell-demo-pricing', 'Capell Demo Pricing', true],
-            'Implementation' => ['capell-demo-implementation-pricing', 'Capell Demo Implementation Pricing', true],
-            'Testimonials' => ['capell-demo-testimonials', 'Capell Demo Testimonials', true],
-            'Projects' => ['capell-demo-projects', 'Capell Demo Projects', true],
-            'Project Detail' => ['capell-demo-project-detail', 'Capell Demo Project Detail', true],
-            'Blog' => ['capell-demo-blog', 'Capell Demo Blog', true],
-            'Home, Buildings and Architecture' => ['capell-demo-single-post', 'Capell Demo Single Post', true],
-            WorkspaceDemoPages::GOOD_TO_KNOW => ['capell-demo-good-to-know', 'Capell Demo Good to know', true],
-            'Platform Architecture' => ['capell-demo-platform-architecture', 'Capell Demo Platform Architecture', true],
-            'Compliance' => ['capell-demo-compliance-location', 'Capell Demo Compliance Location', true],
-            'Sustainability' => ['capell-demo-sustainability-location', 'Capell Demo Sustainability Location', true],
+        // Each page has a layout of its own, because the page creator finds a page again by its layout.
+        $layouts = [
+            'About Us' => 'capell-demo-about',
+            'Services' => 'capell-demo-services',
+            'Desks' => 'capell-demo-desks',
+            'Meeting Rooms' => 'capell-demo-meeting-rooms',
+            'Computer Help' => 'capell-demo-computer-help',
+            'Getting Here' => 'capell-demo-getting-here',
+            'Team' => 'capell-demo-team',
+            'Pricing' => 'capell-demo-pricing',
+            'Testimonials' => 'capell-demo-testimonials',
+            'Projects' => 'capell-demo-projects',
+            'Blog' => 'capell-demo-blog',
+            WorkspaceDemoPages::GOOD_TO_KNOW => 'capell-demo-good-to-know',
         ];
 
-        if (array_key_exists($name, $templateLayouts)) {
-            [$key, $layoutName, $withBreadcrumbs] = $templateLayouts[$name];
-
-            return $this->demoPageLayout(
-                $key,
-                $layoutName,
-                $withBreadcrumbs,
-                ! in_array($name, ['FAQ', 'Project Detail'], true),
-            );
-        }
-
-        if (in_array($name, self::StandardFooterPageNames, true)) {
-            return InstalledRecord::layout(
-                'footer-standard',
-                [
-                    'name' => 'Footer Standard',
-                    'group' => 'default',
-                    'containers' => [
-                        'main' => [
-                            'meta' => [
-                                'colspan' => 12,
-                            ],
-                            'widgets' => [
-                                ['widget_key' => 'breadcrumbs'],
-                                ['widget_key' => $demoPageContentWidget->key],
-                            ],
-                        ],
-                    ],
-                    'meta' => [
-                        'description' => 'A full-width editorial layout for shared footer pages.',
-                    ],
-                    'default' => false,
-                    'status' => true,
-                ],
-            );
+        if (array_key_exists($name, $layouts)) {
+            return $this->demoPageLayout($layouts[$name], 'Capell Demo ' . $name);
         }
 
         if ($name !== 'Contact') {
@@ -809,34 +682,8 @@ abstract class BaseDemoCreator
         return InstalledRecord::layout('contact-standalone', $attributes);
     }
 
-    protected function demoPageLayout(string $key, string $name, bool $withBreadcrumbs, bool $withHero): Layout
+    protected function demoPageLayout(string $key, string $name): Layout
     {
-        $demoPageContentWidget = $this->ensureDemoPageContentWidget();
-        $pageBottomBannerWidget = $this->ensurePageBottomBannerWidget();
-        $heroWidget = $withHero ? $this->ensureDemoPageHeroWidget() : null;
-        $shouldShowBottomBanner = in_array($key, ['capell-demo-single-post', 'capell-demo-platform-architecture'], true);
-
-        $widgets = $withBreadcrumbs
-            ? [
-                ...($heroWidget !== null ? [['widget_key' => $heroWidget->key]] : []),
-                ['widget_key' => 'breadcrumbs'],
-                [
-                    'widget_key' => $demoPageContentWidget->key,
-                    'meta' => [
-                        'page_content' => ['content'],
-                    ],
-                ],
-            ]
-            : [
-                ...($heroWidget !== null ? [['widget_key' => $heroWidget->key]] : []),
-                [
-                    'widget_key' => $demoPageContentWidget->key,
-                    'meta' => [
-                        'page_content' => ['content'],
-                    ],
-                ],
-            ];
-
         $attributes = [
             'name' => $name,
             'group' => 'default',
@@ -846,23 +693,20 @@ abstract class BaseDemoCreator
                         'colspan' => 12,
                         'spacing' => 'lg',
                     ],
-                    'widgets' => $widgets,
-                ],
-                ...($shouldShowBottomBanner ? [
-                    'bottom-banner' => [
-                        'meta' => [
-                            'colspan' => 12,
-                            'spacing' => 'none',
-                            'container' => 'full',
-                        ],
-                        'widgets' => [
-                            ['widget_key' => $pageBottomBannerWidget->key],
+                    'widgets' => [
+                        ['widget_key' => $this->ensureDemoPageHeroWidget()->key],
+                        ['widget_key' => 'breadcrumbs'],
+                        [
+                            'widget_key' => $this->ensureDemoPageContentWidget()->key,
+                            'meta' => [
+                                'page_content' => ['content'],
+                            ],
                         ],
                     ],
-                ] : []),
+                ],
             ],
             'meta' => [
-                'description' => 'A Capell demo page template rendered through reusable page-content layout widgets.',
+                'description' => 'A page of the demo: its opening, the way back and its sections.',
             ],
             'default' => false,
             'status' => true,
@@ -1063,8 +907,8 @@ abstract class BaseDemoCreator
                 'background_color' => 'dark-gray',
                 'color_scheme' => 'light',
                 'align' => 'center',
-                'title' => 'Reusable layouts keep the next step consistent',
-                'copy' => 'This shared banner can sit below contact pages, articles, or any long-form route that needs a clean break before the footer.',
+                'title' => 'Come and see it first',
+                'copy' => 'We are at 12 Mill Street, Aldermere. The front desk is open Monday to Friday, 8am to 6pm.',
             ],
             'status' => true,
         ];
@@ -1100,25 +944,11 @@ abstract class BaseDemoCreator
     {
         $name = $this->canonicalDemoPageName($name);
 
-        $withoutHero = in_array($name, [
-            'Contact',
-            'FAQ',
-            'Implementation',
-            'Project Detail',
-            'Home, Buildings and Architecture',
-            'Compliance',
-            'Sustainability',
-        ], true) || in_array($name, self::StandardFooterPageNames, true);
-
         return [
-            'show_hero' => ! $withoutHero,
-            'hero_style' => match ($name) {
-                'Homepage 2' => 'immersive',
-                'About Us', 'Services', 'Team', 'Testimonials', 'Projects', 'Blog', WorkspaceDemoPages::GOOD_TO_KNOW, 'Pricing' => 'compact',
-                default => 'default',
-            },
+            'show_hero' => $name !== 'Contact',
+            'hero_style' => WorkspaceDemoPages::opening($name) === null ? 'default' : 'compact',
             'hero_asset_source' => 'mixed',
-            'header_over_hero' => $name === 'Homepage 2',
+            'header_over_hero' => false,
         ];
     }
 
@@ -1137,41 +967,28 @@ abstract class BaseDemoCreator
     {
         $name = $this->canonicalDemoPageName($name);
 
-        if (in_array($name, [
-            'FAQ',
-            'Implementation',
-            'Project Detail',
-            'Home, Buildings and Architecture',
-            'Compliance',
-            'Sustainability',
-        ], true)) {
+        // Only beside the English words of the page: a page in another language opens with its own first sentence.
+        $written = $content === $this->demoPageContent($name, 'en') ? WorkspaceDemoPages::opening($name) : null;
+
+        // The general words of a demo page start the page itself, so its opening does not say them first.
+        if ($written === null && DummyContentGeneratorAction::wrote($content)) {
             return null;
         }
 
-        // Only beside the English words of the page: a page in another language opens with its own first sentence.
-        $written = $content === $this->demoPageContent($name, 'en') ? WorkspaceDemoPages::opening($name) : null;
         $opening = $written ?? (string) str($content)->stripTags()->before('.')->append('.')->limit(170);
 
         return '<p>' . e($opening) . '</p>';
     }
 
-    protected function demoPageSummary(string $name): ?string
+    /** The line that lists of pages show under the title. It is written in English only. */
+    protected function demoPageSummary(string $name, string $languageCode = 'en'): ?string
     {
-        $name = $this->canonicalDemoPageName($name);
-
-        return match ($name) {
-            'Compliance' => 'Regional compliance operations with publishing controls, evidence ownership, and structured local governance.',
-            'Sustainability' => 'Local sustainability reporting that keeps regional initiatives, metrics, and proof points consistent across the network.',
-            default => null,
-        };
+        return $languageCode === 'en' ? WorkspaceDemoPages::opening($this->canonicalDemoPageName($name)) : null;
     }
 
     protected function canonicalDemoPageName(string $name): string
     {
         return match (Str::lower($name)) {
-            'faq' => 'FAQ',
-            'home, buildings and architecture' => 'Platform Architecture',
-            'platform architecture' => 'Platform Architecture',
             'good to know' => WorkspaceDemoPages::GOOD_TO_KNOW,
             default => $name,
         };
@@ -1179,73 +996,7 @@ abstract class BaseDemoCreator
 
     protected function basicDemoPageContent(string $name): ?string
     {
-        $content = [
-            'About Us' => [
-                'Capell combines Laravel package discipline, Filament editorial workflows, reusable public widgets, and static delivery into one maintainable publishing platform.',
-                'This page pairs portable CMS copy with a reusable public page widget so editors can learn where content stops and presentation begins.',
-            ],
-            'Homepage 2' => [
-                'This service-led homepage variation keeps the same Capell content model while changing the public layout rhythm.',
-                'Use it to see how a hero, proof modules, route links, and service calls to action can be rearranged without storing designed markup in content.',
-            ],
-            'Services' => [
-                'Implementation services cover content modelling, migration paths, layout architecture, package boundaries, and launch verification.',
-                'The public page combines a split intro, service cards, proof metrics, and a process timeline while this saved content stays deliberately portable.',
-            ],
-            'Team' => [
-                'A team page should prove capability, not just show profiles.',
-                'The profile cards are a reusable widget pattern: role, focus area, and proof copy can move between team, services, and case-study pages.',
-            ],
-            'FAQ' => [
-                'This page intentionally works without a large hero image.',
-                'It proves Capell can render saved page copy, accordion content, and support guidance in a calmer page template.',
-            ],
-            'Testimonials' => [
-                'Customer proof should connect outcomes to the delivery model behind them.',
-                'The testimonial cards show how quote, role, and outcome data can be reused as proof widgets without baking that layout into the page body.',
-            ],
-            'Projects' => [
-                'Project listings show how Capell can present structured work, media, and calls to action from reusable public templates.',
-                'The index layout teaches the pattern: a portable page body first, then project cards, filters, and calls to action from the public widget.',
-            ],
-            'Project Detail' => [
-                'A project detail page can explain scope, delivery, results, and ownership without hard-coding the case-study layout into CMS prose.',
-                'Capell keeps the rich visual treatment in Blade and the portable story in content.',
-            ],
-            'Blog' => [
-                'Blog listings can use the same editorial rhythm as the rest of the site while staying powered by structured article content.',
-                'The page demonstrates a resource-style listing widget while storing only simple page copy in the database.',
-            ],
-            'Home, Buildings and Architecture' => [
-                'Blog notes for teams building structured, maintainable Capell websites.',
-                'The article page demonstrates metadata, body copy, and editorial chrome without homepage or pricing widgets leaking into the post.',
-            ],
-            'Platform Architecture' => [
-                'Platform architecture pages explain how Capell separates content records, layouts, render data, public components, and package extension points.',
-                'The demo keeps the designed surface in package-owned Blade while the saved page body stays portable and reviewable.',
-            ],
-            'Implementation' => [
-                'A productized Capell implementation gives teams a production CMS foundation, migration confidence, and a clear handover path.',
-                'This child page shows how scope, timeline, risk, and pricing evidence can sit under the main Pricing page as a dedicated layout widget.',
-            ],
-            'Compliance' => [
-                'Compliance pages keep regional obligations, policy owners, review cadence, and evidence links close to the local publishing workflow.',
-                'Use this child page to prove location content is structured, governed, and reusable.',
-            ],
-            'Sustainability' => [
-                'Sustainability pages give each region room to publish local initiatives while keeping measurement language, media, and taxonomy consistent.',
-                'Editors can maintain local proof points without breaking the shared Capell page model.',
-            ],
-        ];
-
-        if (in_array($name, self::StandardFooterPageNames, true)) {
-            $content[$name] = [
-                sprintf('%s content is rendered through the shared demo footer page Blade template.', $name),
-                'The shared layout teaches a reusable footer-page pattern: portable editorial copy, local proof cards, and consistent navigation structure.',
-            ];
-        }
-
-        $paragraphs = $content[$name] ?? WorkspaceDemoPages::paragraphs($name);
+        $paragraphs = WorkspaceDemoPages::paragraphs($name);
 
         if ($paragraphs === []) {
             return null;

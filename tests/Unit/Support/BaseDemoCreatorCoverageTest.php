@@ -9,7 +9,9 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\BlueprintCreator;
+use Capell\DemoKit\Actions\MarkDemoSiteProvenanceAction;
 use Capell\DemoKit\Support\Creator\DemoCreator;
+use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Actions\InstallPackageAction as LayoutBuilderInstallPackageAction;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeEnum;
@@ -43,7 +45,7 @@ function baseDemoCreatorPageContentMeta(): array
     return is_array($meta) ? $meta : [];
 }
 
-it('creates demo page layouts for named, footer, contact, and unknown pages', function (): void {
+it('gives every page of the firm a layout of its own, and an unknown page none', function (): void {
     $creator = new class extends DemoCreator
     {
         public function layoutFor(string $name): ?Layout
@@ -53,22 +55,15 @@ it('creates demo page layouts for named, footer, contact, and unknown pages', fu
     };
 
     $about = $creator->layoutFor('About Us');
-    $faq = $creator->layoutFor('FAQ');
-    $footer = $creator->layoutFor('Integrations');
     $contact = $creator->layoutFor('Contact');
-    $unknown = $creator->layoutFor('Unknown Page');
+    $names = collect(WorkspaceDemoPages::PAGES)->flatMap(static fn (array $children, string $name): array => [$name, ...$children]);
 
-    expect($about?->key)->toBe('capell-demo-about')
-        ->and($about?->widgets)->toBe(['demo-page-hero', 'breadcrumbs', 'demo-page-content'])
-        ->and($faq?->key)->toBe('capell-demo-faq-no-hero')
-        ->and($faq?->widgets)->toBe(['breadcrumbs', 'demo-page-content'])
-        ->and($creator->layoutFor('Pricing')?->key)->toBe('capell-demo-pricing')
-        ->and($creator->layoutFor('Pricing')?->widgets)->toBe(['demo-page-hero', 'breadcrumbs', 'demo-page-content'])
-        ->and($footer?->key)->toBe('footer-standard')
-        ->and($footer?->widgets)->toBe(['breadcrumbs', 'demo-page-content'])
+    expect($about?->widgets)->toBe(['demo-page-hero', 'breadcrumbs', 'demo-page-content'])
         ->and($contact?->key)->toBe('contact-standalone')
         ->and($contact?->widgets)->toBe(['breadcrumbs', 'demo-page-content'])
-        ->and($unknown)->toBeNull()
+        ->and($creator->layoutFor('Unknown Page'))->toBeNull()
+        // Catches: two pages on one layout. The page creator finds a page by its layout, so the second would write over the first.
+        ->and($names->map(static fn (string $name): ?string => $creator->layoutFor($name)?->key)->filter()->unique()->count())->toBe($names->count())
         ->and(baseDemoCreatorPageContentMeta()['page_content'] ?? null)->toBe(['content']);
 });
 
@@ -136,19 +131,14 @@ it('normalizes demo page metadata content summaries and hero snippets', function
         }
     };
 
-    expect($creator->metaFor('Homepage 2'))
-        ->toMatchArray(['show_hero' => true, 'hero_style' => 'immersive', 'header_over_hero' => true])
-        ->and($creator->metaFor('Pricing'))->toMatchArray(['show_hero' => true, 'hero_style' => 'compact'])
-        ->and($creator->metaFor('Implementation'))->toMatchArray(['show_hero' => false, 'hero_style' => 'default'])
-        ->and($creator->contentFor('Services', 'en'))->toContain('Implementation services cover content modelling')
+    expect($creator->metaFor('Pricing'))->toMatchArray(['show_hero' => true, 'hero_style' => 'compact'])
+        ->and($creator->metaFor('Contact'))->toMatchArray(['show_hero' => false])
+        ->and($creator->contentFor('Services', 'en'))->toBeString()->not->toBeEmpty()
         ->and($creator->contentFor('Services', 'fr'))->toBeNull()
-        ->and($creator->heroFor('FAQ', '<p>Question. Answer.</p>'))->toBeNull()
         ->and($creator->heroFor('Pricing', '<p>Choose a plan. Start building.</p>'))->toBe('<p>Choose a plan.</p>')
         ->and($creator->heroFor('Services', '<p>First sentence. Second sentence.</p>'))->toBe('<p>First sentence.</p>')
-        ->and($creator->summaryFor('Compliance'))->toContain('Regional compliance')
-        ->and($creator->summaryFor('Services'))->toBeNull()
-        ->and($creator->canonicalName('faq'))->toBe('FAQ')
-        ->and($creator->canonicalName('home, buildings and architecture'))->toBe('Platform Architecture');
+        ->and($creator->summaryFor('Services'))->toBe(WorkspaceDemoPages::opening('Services'))
+        ->and($creator->summaryFor('A page of their own'))->toBeNull();
 });
 
 it('falls back to page names for navigation labels when navigation is not installed', function (): void {
@@ -201,6 +191,16 @@ it('refreshes demo pages and links related sites through the creator workflow', 
         ->language($english)
         ->withTranslations($english)
         ->create(['name' => 'coverage related']);
+    MarkDemoSiteProvenanceAction::run($site, madeByTheDemo: true);
+    MarkDemoSiteProvenanceAction::run($relatedSite, madeByTheDemo: true);
+    $ownSite = Site::factory()
+        ->language($english)
+        ->withTranslations($english)
+        ->create(['name' => 'the owner has this one']);
+    $adoptedSite = MarkDemoSiteProvenanceAction::run(
+        Site::factory()->language($english)->withTranslations($english)->create(['name' => 'the owner lent this one']),
+        madeByTheDemo: false,
+    );
     $page = Page::factory()
         ->site($site)
         ->withTranslations($english, ['title' => 'Old contact title'])
@@ -219,5 +219,8 @@ it('refreshes demo pages and links related sites through the creator workflow', 
         ->and($refreshedPage->translations()->whereIn('language_id', [$english->getKey(), $french->getKey()])->count())->toBe(2)
         ->and($refreshedPage->translations()->where('language_id', $english->getKey())->value('title'))->toBe('Contact')
         ->and($site->refresh()->related()->whereKey($relatedSite)->exists())->toBeTrue()
-        ->and($relatedSite->refresh()->related()->whereKey($site)->exists())->toBeTrue();
+        ->and($relatedSite->refresh()->related()->whereKey($site)->exists())->toBeTrue()
+        ->and($site->related()->whereKey([$ownSite->getKey(), $adoptedSite->getKey()])->exists())->toBeFalse()
+        ->and($adoptedSite->refresh()->related()->exists())->toBeFalse()
+        ->and($ownSite->refresh()->related()->whereKey($site)->exists())->toBeFalse();
 });

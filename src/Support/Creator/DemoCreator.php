@@ -8,6 +8,7 @@ use Capell\Core\Actions\CreateSiteAction;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\PageCreatable;
+use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
@@ -16,11 +17,14 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\DemoKit\Actions\DummyContentGeneratorAction;
+use Capell\DemoKit\Actions\IsSiteMadeByDemoAction;
 use Capell\DemoKit\Actions\WriteDemoPageAction;
 use Capell\DemoKit\Support\DemoContentPool;
+use Capell\DemoKit\Support\DemoPageCare;
 use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Models\Widget;
 use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -238,6 +242,7 @@ class DemoCreator extends ApDemoWidgetCreator
         $languages->each(function (Language $language) use (&$pageData, $name, $data): void {
             $localizedName = $data['name'][$language->code] ?? $name;
             $localizedName = is_string($localizedName) ? $localizedName : $name;
+
             $title = $this->canonicalDemoPageName(Str::title($localizedName));
 
             $slug = Str::slug($title);
@@ -248,7 +253,7 @@ class DemoCreator extends ApDemoWidgetCreator
             $pageData['translations'][$language->code] = [
                 'title' => $title,
                 'content' => $desc_content,
-                'summary' => $this->demoPageSummary($name),
+                'summary' => $this->demoPageSummary($name, $language->code),
                 'meta' => [
                     'description' => str($desc_content)->stripTags()->limit(160),
                     'hero' => $this->demoPageHeroContent($name, $desc_content),
@@ -267,16 +272,15 @@ class DemoCreator extends ApDemoWidgetCreator
             ];
         });
 
-        $page = WriteDemoPageAction::run($pageData, $site, $languages, $pageCreator);
-        $mayWrite = InstalledRecord::mayWrite($page);
+        return WriteDemoPageAction::run($pageData, $site, $languages, $pageCreator, $this->mayWriteDemoPage(...), function (Page $page) use ($name, $createMedia): void {
+            if ($createMedia) {
+                $picture = WorkspaceDemoPages::picture($name);
+                $picture === null ? $this->createMedia($page, $name) : $this->createPhotograph($page, $picture);
+                DemoPageCare::rememberPicture($page);
+            }
 
-        if ($createMedia && $mayWrite) {
-            $this->createMedia($page, $name);
-        }
-
-        $this->syncDemoPageContentAssets($page, $name, mayCreate: $mayWrite);
-
-        return $page;
+            $this->syncDemoPageContentAssets($page, $name);
+        });
     }
 
     /**
@@ -284,13 +288,11 @@ class DemoCreator extends ApDemoWidgetCreator
      */
     public function refreshDemoPage(Page $page, Collection $languages, bool $refreshUrls = true): Page
     {
-        if (! InstalledRecord::mayWrite($page)) {
-            $this->syncDemoPageContentAssets($page, $this->canonicalDemoPageName($page->name), mayCreate: false);
+        $name = $this->canonicalDemoPageName($page->name);
 
+        if (! $this->mayWriteDemoPage($page)) {
             return $page->refresh();
         }
-
-        $name = $this->canonicalDemoPageName($page->name);
 
         if ($name === 'Contact') {
             $site = $page->site;
@@ -306,47 +308,57 @@ class DemoCreator extends ApDemoWidgetCreator
             throw new InvalidArgumentException(sprintf('Unable to resolve a demo layout for [%s].', $name));
         }
 
-        // As one step: a page that stopped halfway would count as changed for good.
-        DB::transaction(function () use ($page, $languages, $name, $layout): void {
-            $page->forceFill([
-                'name' => $name,
-                'layout_id' => $layout->getKey(),
-                'meta' => $this->demoPageMeta($name),
-                'visible_from' => $page->visible_from ?? now()->subDay()->format('Y-m-d'),
-            ])->save();
+        if (! $this->mayWriteDemoPage($page, ['layout_id' => $layout->getKey()])) {
+            return $page->refresh();
+        }
 
-            $languages->each(function (Language $language) use ($page, $name): void {
-                $title = $this->canonicalDemoPageName(Str::title($name));
-                $content = $this->demoPageContent($name, $language->code)
-                    ?? DummyContentGeneratorAction::run($language->code);
+        try {
+            // As one step: a page that stopped halfway would count as changed for good.
+            DB::transaction(function () use ($page, $languages, $name, $layout, $refreshUrls): void {
+                $page->forceFill([
+                    'name' => $name,
+                    'layout_id' => $layout->getKey(),
+                    'meta' => $this->demoPageMeta($name),
+                    'visible_from' => $page->visible_from ?? now()->subDay()->format('Y-m-d'),
+                ])->save();
 
-                $translation = $page->translations()->firstOrNew(['language_id' => $language->getKey()]);
-                $translationPayload = [
-                    'title' => $title,
-                    'content' => $content,
-                    'meta' => [
-                        'description' => str($content)->stripTags()->limit(160),
-                        'hero' => $this->demoPageHeroContent($name, $content),
-                        'hero_title' => $title,
-                        'keywords' => implode(',', array_slice(explode(' ', $title), 0, 10)),
-                        'label' => $title,
-                        'link_text' => 'Learn More',
-                        'slug' => Str::slug($title),
-                    ],
-                ];
+                $languages->each(function (Language $language) use ($page, $name): void {
+                    $title = $this->canonicalDemoPageName(Str::title($name));
+                    $content = $this->demoPageContent($name, $language->code)
+                        ?? DummyContentGeneratorAction::run($language->code);
 
-                if (Schema::hasColumn($translation->getTable(), 'summary')) {
-                    $translationPayload['summary'] = $this->demoPageSummary($name);
+                    $translation = $page->translations()->firstOrNew(['language_id' => $language->getKey()]);
+                    $translationPayload = [
+                        'title' => $title,
+                        'content' => $content,
+                        'meta' => [
+                            'description' => str($content)->stripTags()->limit(160),
+                            'hero' => $this->demoPageHeroContent($name, $content),
+                            'hero_title' => $title,
+                            'keywords' => implode(',', array_slice(explode(' ', $title), 0, 10)),
+                            'label' => $title,
+                            'link_text' => 'Learn More',
+                            'slug' => Str::slug($title),
+                        ],
+                    ];
+
+                    if (Schema::hasColumn($translation->getTable(), 'summary')) {
+                        $translationPayload['summary'] = $this->demoPageSummary($name, $language->code);
+                    }
+
+                    $translation->forceFill($translationPayload)->save();
+                });
+
+                InstalledRecord::record($page);
+
+                if ($refreshUrls) {
+                    SetupPageUrlsAction::run($page);
                 }
-
-                $translation->forceFill($translationPayload)->save();
             });
+        } catch (PageUrlCollisionException $pageUrlCollisionException) {
+            KeptRecords::noteTakenAddress($name, $pageUrlCollisionException->url);
 
-            InstalledRecord::record($page);
-        });
-
-        if ($refreshUrls) {
-            SetupPageUrlsAction::run($page);
+            return $page->refresh();
         }
 
         $this->syncDemoPageContentAssets($page, $name);
@@ -354,14 +366,18 @@ class DemoCreator extends ApDemoWidgetCreator
         return $page->refresh();
     }
 
+    /** Visitors see related sites in the footer, so only the sites of the demo are linked to each other. */
     public function setupRelatedSites(): void
     {
-        $sites = $this->siteModel::with(['language', 'translations'])->get();
+        $sites = $this->siteModel::with(['language', 'translations'])->get()
+            ->filter(static fn (Site $site): bool => IsSiteMadeByDemoAction::run($site));
         $defaultSite = $this->siteModel::getDefault();
 
         throw_unless($defaultSite instanceof Site, InvalidArgumentException::class, 'Unable to resolve the default site for related site setup.');
 
-        $this->attachRelatedSites($defaultSite, $sites);
+        if (IsSiteMadeByDemoAction::run($defaultSite)) {
+            $this->attachRelatedSites($defaultSite, $sites);
+        }
 
         $sites->each(function (Site $site): void {
             $relatedSites = $this->findRelatedSites($site);
@@ -403,37 +419,37 @@ class DemoCreator extends ApDemoWidgetCreator
         return match ($languageCode) {
             'fr' => [
                 'business_name' => $title . ' SARL',
-                'description' => 'Site de demonstration pour ' . $title . ', avec contenu, pages et medias Capell localises.',
-                'footer_content' => 'Contenu de pied de page pour ' . $title,
-                'footer_copy' => sprintf('<p>&copy; :year %s. Tous droits reserves.</p>', $title),
-                'phone' => '+33 1 23 45 67 89',
+                'description' => 'Des bureaux à la journée et des salles de réunion à l’heure, au centre d’Aldermere.',
+                'footer_content' => '12 Mill Street, Aldermere. Ouvert du lundi au vendredi, de 8 h à 18 h.',
+                'footer_copy' => sprintf('<p>&copy; :year %s. Un site d’exemple Capell.</p>', $title),
+                'phone' => WorkspaceDemoPages::PHONE_FROM_ABROAD,
             ],
             'de' => [
                 'business_name' => $title . ' GmbH',
-                'description' => 'Demo-Website fur ' . $title . ' mit lokalisierten Capell-Inhalten, Seiten und Medien.',
-                'footer_content' => 'Fusszeileninhalt fur ' . $title,
-                'footer_copy' => sprintf('<p>&copy; :year %s. Alle Rechte vorbehalten.</p>', $title),
-                'phone' => '+49 30 123456',
+                'description' => 'Schreibtische für einen Tag und Besprechungsräume für eine Stunde, mitten in Aldermere.',
+                'footer_content' => '12 Mill Street, Aldermere. Geöffnet Montag bis Freitag, 8 bis 18 Uhr.',
+                'footer_copy' => sprintf('<p>&copy; :year %s. Eine Capell-Beispielseite.</p>', $title),
+                'phone' => WorkspaceDemoPages::PHONE_FROM_ABROAD,
             ],
             'it' => [
                 'business_name' => $title . ' SRL',
-                'description' => 'Sito demo per ' . $title . ' con contenuti, pagine e media Capell localizzati.',
-                'footer_content' => 'Contenuto del footer per ' . $title,
-                'footer_copy' => sprintf('<p>&copy; :year %s. Tutti i diritti riservati.</p>', $title),
-                'phone' => '+39 02 1234 5678',
+                'description' => 'Scrivanie a giornata e sale riunioni a ore, nel centro di Aldermere.',
+                'footer_content' => '12 Mill Street, Aldermere. Aperto dal lunedì al venerdì, dalle 8 alle 18.',
+                'footer_copy' => sprintf('<p>&copy; :year %s. Un sito di esempio Capell.</p>', $title),
+                'phone' => WorkspaceDemoPages::PHONE_FROM_ABROAD,
             ],
             'es' => [
                 'business_name' => $title . ' SL',
-                'description' => 'Sitio demo para ' . $title . ' con contenido, paginas y medios Capell localizados.',
-                'footer_content' => 'Contenido de pie de pagina para ' . $title,
-                'footer_copy' => sprintf('<p>&copy; :year %s. Todos los derechos reservados.</p>', $title),
-                'phone' => '+34 91 123 45 67',
+                'description' => 'Mesas por días y salas de reuniones por horas, en el centro de Aldermere.',
+                'footer_content' => '12 Mill Street, Aldermere. Abierto de lunes a viernes, de 8 a 18 h.',
+                'footer_copy' => sprintf('<p>&copy; :year %s. Un sitio de ejemplo de Capell.</p>', $title),
+                'phone' => WorkspaceDemoPages::PHONE_FROM_ABROAD,
             ],
             default => [
                 'business_name' => $title . ' Ltd',
                 'description' => 'Desks and meeting rooms to rent by the day or the hour, in the middle of Aldermere.',
                 'footer_content' => '12 Mill Street, Aldermere. Open Monday to Friday, 8am to 6pm.',
-                'footer_copy' => sprintf('<p>&copy; :year %s. All rights reserved.</p>', $title),
+                'footer_copy' => sprintf('<p>&copy; :year %s. A Capell sample site.</p>', $title),
                 'phone' => WorkspaceDemoPages::PHONE,
             ],
         };

@@ -19,6 +19,8 @@ final readonly class DemoGenerationReviewData
         public int $pageCount,
         public int $mediaCount,
         public array $collisions,
+        /** With a site of the owner's own there, the demo leaves the home page layout that all sites share. */
+        public bool $homePageStays = false,
     ) {}
 
     public function hasBlockingCollisions(): bool
@@ -42,6 +44,7 @@ final readonly class DemoGenerationReviewData
                 'media' => $this->mediaCount,
             ],
             'collisions' => $this->collisions,
+            'home_page_stays' => $this->homePageStays,
         ];
     }
 }

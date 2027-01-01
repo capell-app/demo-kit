@@ -17,6 +17,7 @@ use Capell\DemoKit\Providers\DemoKitServiceProvider;
 use Capell\DemoKit\Support\Creator\DemoCreator;
 use Capell\DemoKit\Support\Creator\DemoResourceResolver;
 use Capell\DemoKit\Support\DemoPageContentAssetSections;
+use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Actions\InstallPackageAction as LayoutBuilderInstallPackageAction;
 use Capell\LayoutBuilder\Filament\Resources\Widgets\Pages\CreateWidget;
 use Capell\LayoutBuilder\Filament\Resources\Widgets\Pages\EditWidget;
@@ -607,54 +608,8 @@ it('uses a blade-backed demo page content widget for designed demo pages', funct
         ->and(Widget::query()->where('key', 'demo-page-content')->value('component'))->toBe('capell.widget.demo-page-content')
         ->and(Widget::query()->where('key', 'demo-page-content')->value('view_file'))->toBeNull()
         ->and(Widget::query()->where('key', 'demo-page-hero')->value('component'))->toBe('capell.widget.hero')
-        ->and($page->translation?->content)->toContain('<p>Capell combines Laravel package discipline')
+        ->and($page->translation?->content)->toContain(e(WorkspaceDemoPages::paragraphs('About Us')[0]))
         ->and($page->translation?->content)->not->toContain('class=');
-});
-
-it('canonicalizes the old architecture demo page into the platform architecture layout', function (): void {
-    resolve(TypeCreator::class)->createWidgetTypes();
-
-    $language = Language::factory()->default()->create();
-    $site = Site::factory()->language($language)->default()->withTranslations($language)->create();
-
-    $page = resolve(DemoCreator::class)->createPage([
-        'name' => ['en' => 'Home, Buildings and Architecture'],
-        'title' => ['en' => 'Home, Buildings and Architecture'],
-    ], $site, createMedia: false);
-
-    $page->refresh()->loadMissing(['layout', 'translation']);
-
-    expect($page->name)->toBe('Platform Architecture')
-        ->and($page->layout?->key)->toBe('capell-demo-platform-architecture')
-        ->and($page->layout?->widgets)->toContain('demo-page-hero')
-        ->and($page->layout?->widgets)->toContain('demo-page-content')
-        ->and($page->translation?->title)->toBe('Platform Architecture')
-        ->and($page->translation?->getMeta('label'))->toBe('Platform Architecture')
-        ->and($page->translation?->getMeta('slug'))->toBe('platform-architecture')
-        ->and($page->translation?->getMeta('hero_title'))->toBe('Platform Architecture')
-        ->and($page->translation?->getMeta('hero'))->toBeString()
-        ->and($page->translation?->getMeta('hero'))->toStartWith('<p>')
-        ->and(Widget::query()->where('key', 'demo-page-hero')->value('component'))->toBe('capell.widget.hero');
-});
-
-it('keeps support pages without heroes on content-only layouts', function (): void {
-    resolve(TypeCreator::class)->createWidgetTypes();
-
-    $language = Language::factory()->default()->create();
-    $site = Site::factory()->language($language)->default()->withTranslations($language)->create();
-
-    $page = resolve(DemoCreator::class)->createPage([
-        'name' => ['en' => 'FAQ'],
-        'title' => ['en' => 'FAQ'],
-    ], $site, createMedia: false);
-
-    $page->refresh()->loadMissing(['layout', 'translation']);
-
-    expect($page->layout?->key)->toBe('capell-demo-faq-no-hero')
-        ->and($page->layout?->widgets)->not->toContain('hero')
-        ->and($page->layout?->widgets)->toContain('demo-page-content')
-        ->and($page->translation?->getMeta('hero'))->toBeNull()
-        ->and($page->translation?->getMeta('hero_title'))->toBe('FAQ');
 });
 
 it('uses a custom hero image layout for pricing', function (): void {
@@ -694,7 +649,6 @@ it('seeds distinct page scoped assets for reusable demo page content widget', fu
         'Services' => 'services-workbench',
         'Pricing' => 'pricing-matrix',
         'Good to know' => 'faq-support',
-        'FAQ' => 'faq-support',
         'Contact' => 'contact-routing',
     ];
 
@@ -822,28 +776,11 @@ it('renders asset backed demo page content without exposing layout metadata', fu
     ));
     $sections = resolve(DemoPageContentAssetSections::class)
         ->resolve($loadedWidget, $page, 'main', 1);
-    $classes = [
-        'sectionClass' => 'grid gap-6 border-b border-slate-200/70 py-10',
-        'splitSectionClass' => 'grid gap-6 border-b border-slate-200/70 py-10 lg:grid-cols-2',
-        'carouselClass' => 'grid gap-4 md:grid-cols-3',
-        'compactCarouselClass' => 'grid gap-4 md:grid-cols-2',
-        'carouselItemClass' => 'min-w-0',
-        'cardClass' => 'grid gap-3 rounded-lg border border-slate-200 bg-white p-5',
-        'eyebrowClass' => 'text-xs font-extrabold uppercase text-[#0f766e]',
-        'headingClass' => 'text-3xl font-extrabold text-[#131b2e]',
-        'introClass' => 'text-base leading-8 text-slate-600',
-        'labelClass' => 'text-xs font-extrabold uppercase text-[#0f766e]',
-        'cardTitleClass' => 'text-xl font-extrabold text-slate-950',
-        'cardCopyClass' => 'text-base leading-7 text-slate-600',
-    ];
-
     $html = view('capell-demo-kit::components.widget.demo-page-content-assets', [
         'sections' => $sections,
-        ...$classes,
     ])->render();
 
-    expect($html)->toContain('service-delivery-lanes')
-        ->and($html)->toContain('Implementation services for complex Capell rollouts')
+    expect($html)->toContain(e(WorkspaceDemoPages::section('Services')['title'] ?? 'no section'))
         ->and($html)->not->toContain('widget_asset')
         ->and($html)->not->toContain('widget_assets')
         ->and($html)->not->toContain('pageable_id')

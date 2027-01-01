@@ -67,8 +67,10 @@ Demo Kit is an **Available** Capell package in the **Capell Essentials** product
 - `DemoInstallHealthData`
 - `DummyContentGeneratorAction`
 - `HasDemoSiteProvenanceAction`
+- `HasOwnSiteBesideDemoAction`
 - `InsertExampleSiteDataAction`
 - `InstallKitchenSinkDemoPageAction`
+- `IsSiteMadeByDemoAction`
 - `ListDemoKitProvenanceSitesAction`
 - `MarkDemoSiteProvenanceAction`
 - `PrepareDemoKitScreenshotFixtureAction`
@@ -93,6 +95,7 @@ Demo Kit is an **Available** Capell package in the **Capell Essentials** product
 - `DemoPagePlanData`
 - `DemoProfileData`
 - `DemoSiteGenerationPlanData`
+- `DemoSitesResetData`
 
 ### Jobs
 

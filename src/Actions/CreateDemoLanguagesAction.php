@@ -33,18 +33,8 @@ final class CreateDemoLanguagesAction
                 continue;
             }
 
-            $language = Language::query()->where('code', $item['code'])->first();
-
-            if ($language !== null) {
-                $language->update([
-                    'name' => $item['name'],
-                    'locale' => $item['locale'],
-                    'flag' => $item['flag'],
-                    'meta' => [
-                        'color' => $item['color'],
-                    ],
-                ]);
-
+            // A language the installation already has serves its owner's sites too.
+            if (Language::query()->where('code', $item['code'])->exists()) {
                 continue;
             }
 

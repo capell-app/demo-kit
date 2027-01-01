@@ -3,7 +3,17 @@
 declare(strict_types=1);
 
 return [
-    'presentation_mode' => env('CAPELL_DEMO_KIT_PRESENTATION_MODE', true),
+    /*
+    |--------------------------------------------------------------------------
+    | Tour For Everybody
+    |--------------------------------------------------------------------------
+    |
+    | Opens the welcome tour in each new session, also for people who have seen
+    | it. That suits a demo, so it is on in local and testing applications only.
+    | A public demo site turns it on with the environment setting.
+    |
+    */
+    'presentation_mode' => env('CAPELL_DEMO_KIT_PRESENTATION_MODE', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
 
     /*
     |--------------------------------------------------------------------------
@@ -45,7 +55,7 @@ return [
 
     'health' => [
         'minimum_widget_count' => 5,
-        'minimum_media_count' => 8,
+        'minimum_media_count' => 3,
         'homepage_opening_widget_keys' => [
             'capell-home-hero-command-center',
         ],

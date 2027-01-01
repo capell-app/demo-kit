@@ -123,7 +123,7 @@ it('reserves special pages first when page counts are small', function (): void 
     ]);
 });
 
-it('does not duplicate reserved footer page names in generated fallback pages', function (): void {
+it('names every page of a large demo once, and none for developers', function (): void {
     $plan = BuildDemoGenerationPlanAction::run([
         'site_count' => 1,
         'pages' => 50,
@@ -133,18 +133,13 @@ it('does not duplicate reserved footer page names in generated fallback pages', 
 
     $pageNames = demoPlanPageNames($plan->sites[0]->pages);
 
-    expect(array_count_values($pageNames))
-        ->toMatchArray([
-            'Contact' => 1,
-            'Pricing' => 1,
-            'Good to know' => 1,
-            'Integrations' => 1,
-            'Locations' => 1,
-            'Partners' => 1,
-            'Roadmap' => 1,
-            'Governance' => 1,
-            'Training' => 1,
-        ]);
+    // Catches: a second Pricing further down, and a name for developers among the pages that fill up a large demo.
+    expect(collect($pageNames)->duplicates()->all())->toBe([])
+        ->and($pageNames)->toContain('Contact', 'Pricing', 'Good to know', 'Team', 'Meeting Rooms')
+        ->not->toContain('FAQ')
+        ->not->toContain('Homepage 2')
+        ->not->toContain('Integrations')
+        ->not->toContain('Implementation');
 });
 
 it('does not reserve a generic blog page when the blog package owns the blog route', function (): void {

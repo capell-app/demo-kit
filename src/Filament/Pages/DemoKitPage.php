@@ -19,10 +19,12 @@ use Capell\DemoKit\Models\DemoKitGenerationRun;
 use Capell\DemoKit\Support\Extensions\ExampleSiteDataActionSchema;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Override;
 use RuntimeException;
 
@@ -145,12 +147,21 @@ final class DemoKitPage extends Page
                 ->modalDescription(fn (): string => $this->queueDescription())
                 ->action(function (): void {
                     $actor = auth()->user();
-                    $run = QueueDemoKitGenerationAction::run(
-                        $this->generationReview['options'] ?? [],
-                        $actor instanceof Model ? $actor : null,
-                        $this->generationReviewFingerprint,
-                        true,
-                    );
+
+                    try {
+                        $run = QueueDemoKitGenerationAction::run(
+                            $this->generationReview['options'] ?? [],
+                            $actor instanceof Model ? $actor : null,
+                            $this->generationReviewFingerprint,
+                            true,
+                        );
+                    } catch (ValidationException $validationException) {
+                        // The page has no field to show the reason beside.
+                        Notification::make()->title($validationException->getMessage())->danger()->send();
+
+                        return;
+                    }
+
                     $this->generationReview = null;
                     $this->generationReviewFingerprint = null;
                     $this->applyGenerationRun($run);
@@ -160,6 +171,7 @@ final class DemoKitPage extends Page
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')
                 ->visible(fn (): bool => $this->provenanceSiteOptions() !== [])
+                ->disabled(fn (): bool => in_array($this->generationStatus, ['queued', 'running'], true))
                 ->authorize(fn (): bool => self::canAccess())
                 ->schema(fn (): array => [Select::make('site_names')
                     ->label(__('capell-demo-kit::actions.reset_demo_sites_field'))
@@ -171,10 +183,18 @@ final class DemoKitPage extends Page
                 ->modalDescription(__('capell-demo-kit::actions.reset_demo_sites_description'))
                 ->action(function (array $data): void {
                     $actor = auth()->user();
-                    ResetDemoKitProvenanceAction::run(
+                    $reset = ResetDemoKitProvenanceAction::run(
                         array_values($data['site_names'] ?? []),
                         $actor instanceof Model ? $actor : null,
                     );
+
+                    if ($reset->deleted > 0) {
+                        Notification::make()->title(trans_choice('capell-demo-kit::actions.reset_done', $reset->deleted, ['count' => $reset->deleted]))->success()->send();
+                    }
+
+                    foreach ($reset->lines() as $line) {
+                        Notification::make()->title($line)->warning()->persistent()->send();
+                    }
                 }),
         ];
     }
@@ -203,7 +223,6 @@ final class DemoKitPage extends Page
             'languages' => $this->integerValue($counts['languages'] ?? 0),
             'pages' => $this->integerValue($counts['pages'] ?? 0),
             'media' => $this->integerValue($counts['media'] ?? 0),
-            'fingerprint' => $this->generationReviewFingerprint ?? '',
         ]);
     }
 

@@ -133,7 +133,6 @@ final class HomepageDemoContent
                 'copy' => '12 Mill Street, Aldermere. Open Monday to Friday, 8am to 6pm.',
                 'action_label' => 'Book a visit',
                 'action_url' => '/contact',
-                'note' => 'This is a sample site. To put your own words here, open Pages in the admin and edit the home page.',
             ],
         ];
     }

@@ -67,7 +67,7 @@
         "evidence": ["src/Actions/CreateDemoUsersAction.php"]
     },
     {
-        "claim": "The default plan is three sites, one to four languages and 12 to 30 pages",
+        "claim": "The default plan is three sites, the first in six languages, with 12 to 30 pages each",
         "evidence": ["config/capell-demo-kit.php"]
     },
     {

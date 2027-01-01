@@ -18,6 +18,7 @@ use Capell\DemoKit\Actions\CreateFoundationShowcaseArticleAction;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseBookingAction;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseMediaAction;
 use Capell\DemoKit\Actions\CreateFoundationShowcaseVisitAction;
+use Capell\DemoKit\Actions\MarkDemoSiteProvenanceAction;
 use Capell\DemoKit\LayoutBuilder\Actions\CreateLayoutBuilderDemoSiteAction;
 use Capell\DemoKit\LayoutBuilder\Data\DemoSitePlanData;
 use Capell\DemoKit\Tests\Fixtures\Models\DemoAsset;
@@ -72,6 +73,31 @@ it('returns false when a site has no pageable homepage', function (): void {
     expect($created)->toBeFalse()
         ->and(DemoAsset::query()->where('site_id', $site->getKey())->where('name', 'Root')->exists())->toBeTrue();
 });
+
+it('leaves the home layout that all sites share when the owner has a site too', function (bool $demoIsDefault): void {
+    $language = Language::factory()->english()->create();
+    $ownSite = Site::factory()->state(['default' => ! $demoIsDefault])->language($language)->withTranslations($language)->create(['name' => 'Our Own Site']);
+    $demoSite = MarkDemoSiteProvenanceAction::run(
+        Site::factory()->state(['default' => $demoIsDefault])->language($language)->withTranslations($language)->create(['name' => 'Harbour Digital']),
+        madeByTheDemo: true,
+    );
+    $layout = Layout::query()->firstWhere('key', LayoutEnum::Home)
+        ?? Layout::factory()->create(['key' => LayoutEnum::Home]);
+    $containers = $layout->refresh()->containers;
+
+    foreach ([$ownSite, $demoSite] as $site) {
+        Page::factory()
+            ->site($site)
+            ->type(Blueprint::query()->pageType()->where('key', 'home')->firstOrFail())
+            ->layout($layout)
+            ->withTranslations($language)
+            ->create(['name' => 'Home', 'parent_id' => null, 'order' => 1]);
+    }
+
+    CreateLayoutBuilderDemoSiteAction::run(new DemoSitePlanData(site: $demoSite, contentTree: demoSiteActionContentTree()));
+
+    expect($layout->refresh()->containers)->toBe($containers);
+})->with(['the demo site is the default' => true, 'the site of the owner is the default' => false]);
 
 it('builds homepage showcase layout widgets and nested content tree pages', function (): void {
     $language = Language::factory()->english()->create();

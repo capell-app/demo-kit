@@ -98,6 +98,23 @@ for (const mode of ['light', 'dark'])
                     contrast >= 4.5,
                     `The pause button has a contrast of ${contrast.toFixed(2)}:1`,
                 )
+                // Catches: a light opening on a dark page, or words on it that can hardly be read.
+                const title = page.locator('.capell-home-hero-title')
+                const legible = await renderedContrast(title)
+                assert.ok(
+                    legible >= 4.5,
+                    `The title has a contrast of ${legible.toFixed(2)}:1`,
+                )
+                const ink = await title.evaluate((element) =>
+                    getComputedStyle(element)
+                        .color.match(/[\d.]+/g)
+                        .map(Number),
+                )
+                assert.equal(
+                    ink[0] > 128,
+                    mode === 'dark',
+                    'The opening is light on a dark page, or dark on a light one',
+                )
                 if (width === 1280)
                     assert.ok(
                         at.section.bottom <= 800,

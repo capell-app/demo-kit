@@ -16,7 +16,6 @@
                     @endif
 
                     @if ($generationStatus === 'completed' && is_array($generationReview))
-                        <p>{{ __('capell-demo-kit::page.completed_fingerprint', ['fingerprint' => $generationReviewFingerprint]) }}</p>
                         <ul class="list-disc pl-5">
                             @foreach ($generationReview['created_content'] ?? [] as $content)
                                 <li>
@@ -74,13 +73,15 @@
                         <ul class="list-disc pl-5">
                             @foreach ($generationReview['collisions'] as $collision)
                                 <li>
-                                    {{ $collision['name'] }} — {{ __('capell-demo-kit::page.collision_' . $collision['outcome']) }}
+                                    {{ $collision['name'] }}: {{ __('capell-demo-kit::page.collision_' . $collision['outcome']) }}
                                 </li>
                             @endforeach
                         </ul>
                     </div>
                 @endif
-                <p class="mt-4 break-all font-mono text-xs">{{ __('capell-demo-kit::page.fingerprint', ['fingerprint' => $generationReviewFingerprint]) }}</p>
+                @if (($generationReview['home_page_stays'] ?? false) === true)
+                    <p class="mt-4 text-sm">{{ __('capell-demo-kit::page.home_page_stays') }}</p>
+                @endif
             </x-filament::section>
         @endif
     </div>

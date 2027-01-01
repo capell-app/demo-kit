@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Console\Commands;
 
+use Capell\Core\Actions\SiteDomains\NormalizeSiteDomainInputAction;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
@@ -26,8 +27,10 @@ use Capell\DemoKit\Data\DemoSiteGenerationPlanData;
 use Capell\DemoKit\LayoutBuilder\Actions\CreateLayoutBuilderDemoSiteAction;
 use Capell\DemoKit\LayoutBuilder\Data\DemoSitePlanData;
 use Capell\DemoKit\Support\Creator\DemoCreator;
+use Capell\DemoKit\Support\DemoPageCare;
 use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Str;
@@ -289,6 +292,12 @@ class AdminDemoCommand extends Command
             return;
         }
 
+        if (! CreateDemoUsersAction::isAllowedHere()) {
+            $this->line('Skipping default demo users: their password is public, so they are only made in local and testing.');
+
+            return;
+        }
+
         $this->line('Creating demo users');
         CreateDemoUsersAction::run($site);
         $this->info('Demo admin created with super admin role: demo@example.com');
@@ -301,12 +310,16 @@ class AdminDemoCommand extends Command
             return;
         }
 
-        $deleted = ResetDemoSitesAction::run(array_map(
+        $reset = ResetDemoSitesAction::run(array_map(
             static fn (DemoSiteGenerationPlanData $site): string => $site->name,
             $plan->sites,
         ));
 
-        $this->info(sprintf('Reset %d existing demo site(s).', $deleted));
+        $this->info(sprintf('Reset %d existing demo site(s).', $reset->deleted));
+
+        foreach ($reset->lines() as $line) {
+            $this->line($line);
+        }
     }
 
     private function createDemoSites(DemoGenerationPlanData $plan, string $siteUrl, PageCreator $pageCreator, ?User $user): void
@@ -334,7 +347,7 @@ class AdminDemoCommand extends Command
 
             $site = CreateDemoSiteAction::run(
                 $sitePlan->name,
-                url: rtrim($siteUrl, '/') . ($siteIndex > 0 ? '/' . str()->slug($sitePlan->name) : ''),
+                url: $this->addressFor($sitePlan->name, $siteUrl, isFirst: $siteIndex === 0),
                 language: $defaultLanguage,
                 languages: $siteLanguages,
                 adoptExistingSite: $this->option('adopt-existing-site') === true,
@@ -350,8 +363,8 @@ class AdminDemoCommand extends Command
             $bar->setFormat(' %current%/%max% [%bar%] %percent:3s%% — %message%');
             $bar->setMessage($this->formatProgressMessage('Home page'));
 
-            $this->runProgressStep($bar, 'Home page', fn (): Page => $pageCreator->createHomePage($site, $siteLanguages));
-            $this->runProgressStep($bar, 'Error page', fn (): Page => $pageCreator->createErrorPage($site, $siteLanguages));
+            $this->runProgressStep($bar, 'Home page', fn (): ?Page => DemoPageCare::orLeaveOut('Home page', static fn (): Page => $pageCreator->createHomePage($site, $siteLanguages)));
+            $this->runProgressStep($bar, 'Error page', fn (): ?Page => DemoPageCare::orLeaveOut('Error page', static fn (): Page => $pageCreator->createErrorPage($site, $siteLanguages)));
             $this->runProgressStep($bar, sprintf(
                 'Site setup: %s (%s)',
                 $defaultLanguage->code,
@@ -376,6 +389,34 @@ class AdminDemoCommand extends Command
             $bar->finish();
             $this->newLine();
         }
+    }
+
+    /** The first demo site stands at the address itself, unless that is the home of a site of the owner's. */
+    private function addressFor(string $siteName, string $siteUrl, bool $isFirst): string
+    {
+        $siteUrl = rtrim($siteUrl, '/');
+
+        if ($isFirst && ! $this->isHomeOfAnotherSite($siteUrl, $siteName)) {
+            return $siteUrl;
+        }
+
+        return $siteUrl . '/' . str()->slug($siteName);
+    }
+
+    private function isHomeOfAnotherSite(string $siteUrl, string $siteName): bool
+    {
+        $address = NormalizeSiteDomainInputAction::run($siteUrl);
+
+        return SiteDomain::query()
+            ->where('path', $address->persistencePath())
+            ->where(static fn (Builder $query): Builder => $query
+                // A site without a host of its own answers at every host.
+                ->whereNull('domain')
+                ->orWhere(static fn (Builder $query): Builder => $query
+                    ->where('domain', $address->host)
+                    ->where('port', $address->port)))
+            ->whereDoesntHave('site', static fn (Builder $query): Builder => $query->where('name', $siteName))
+            ->exists();
     }
 
     private function ensureDemoSitesSupportAllLanguages(DemoGenerationPlanData $plan): void
@@ -464,6 +505,11 @@ class AdminDemoCommand extends Command
 
         if ($bar instanceof ProgressBar) {
             $bar->advance();
+        }
+
+        // What somebody put in the bin takes the pages below it along, and so does a page that was left out.
+        if (! $parent->exists || $parent->trashed()) {
+            return;
         }
 
         foreach ($pageData->children as $childData) {

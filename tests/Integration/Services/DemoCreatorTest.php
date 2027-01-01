@@ -20,7 +20,7 @@ use Capell\FormBuilder\Models\Form;
 use Capell\LayoutBuilder\Enums\LayoutTypeEnum;
 use Capell\LayoutBuilder\Enums\WidgetTypeEnum;
 use Capell\LayoutBuilder\Models\Widget;
-use Illuminate\Support\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -30,21 +30,11 @@ use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\assertDatabaseHas;
 
+use Symfony\Component\Process\Process;
+
 /**
  * @return array<int, array<string, mixed>>
  */
-function demoCreatorBottomBannerWidgets(Page $page): array
-{
-    $layout = $page->layout;
-    $containers = $layout instanceof Layout ? $layout->containers : null;
-    $bottomBanner = is_array($containers) ? ($containers['bottom-banner'] ?? null) : null;
-    $widgets = is_array($bottomBanner) ? ($bottomBanner['widgets'] ?? null) : null;
-
-    throw_unless(is_array($widgets), RuntimeException::class, 'Expected the demo page layout to have bottom banner widgets.');
-
-    return $widgets;
-}
-
 it('creates a demo site with languages, pages, and media', function (): void {
     useTinyDemoResources();
     Queue::fake();
@@ -293,6 +283,45 @@ it('rejects demo zip downloads larger than the configured maximum size', functio
     expect($leftoverArchives)->toBe([]);
 });
 
+it('stops a demo zip that is too large while it arrives, says so and does not fetch it again', function (): void {
+    // Bug caught: with Guzzle 8 the reason was lost behind "an error during the progress event", and the archive was
+    // fetched a second time.
+    $capellDir = storage_path('app/capell');
+    File::deleteDirectory($capellDir . '/demo');
+    $served = sys_get_temp_dir() . '/capell-demo-served-' . bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($served);
+    File::put($served . '/demo.zip', str_repeat('x', 3 * 1024 * 1024));
+
+    // A real server on this machine, on a port the system picks.
+    $server = new Process([PHP_BINARY, '-S', '127.0.0.1:0', '-t', $served]);
+    $server->start();
+
+    $address = null;
+    $server->waitUntil(static function (string $type, string $output) use (&$address): bool {
+        if (preg_match('#\((http://127\.0\.0\.1:\d+)\) started#', $output, $matches) === 1) {
+            $address = $matches[1];
+        }
+
+        return $address !== null;
+    });
+
+    Http::allowStrayRequests();
+    config()->set('capell-demo-kit.archive.url', $address . '/demo.zip');
+    config()->set('capell-demo-kit.archive.max_bytes', 1024 * 1024);
+
+    try {
+        expect(fn (): string => resolve(DemoResourceResolver::class)->ensureStorageDemoResources())
+            ->toThrow(Exception::class, 'maximum size');
+        // The server notes each connection it accepts.
+        expect(substr_count($server->getErrorOutput(), 'Accepted'))->toBe(1)
+            ->and(File::glob($capellDir . '/demo.*.zip'))->toBe([])
+            ->and(File::isDirectory($capellDir . '/demo'))->toBeFalse();
+    } finally {
+        $server->stop(0);
+        File::deleteDirectory($served);
+    }
+});
+
 it('rejects demo zip responses with oversized content length before writing the body fallback', function (): void {
     $capellDir = storage_path('app/capell');
     $demoDir = $capellDir . '/demo';
@@ -364,7 +393,7 @@ it('creates a page with parent relation and media disabled', function (): void {
     expect($childPage->getMedia()->count())->toBe(0);
 });
 
-it('uses standalone contact and footer layouts for demo pages', function (): void {
+it('ends the contact page with its form, and has the banner for other pages ready', function (): void {
     Blueprint::factory()->create([
         'key' => WidgetTypeEnum::Default->value,
         'type' => LayoutTypeEnum::Widget->value,
@@ -379,18 +408,12 @@ it('uses standalone contact and footer layouts for demo pages', function (): voi
         'name' => ['en' => 'Contact'],
         'title' => ['en' => 'Contact'],
     ], $site, createMedia: false);
-    $integrationsPage = $demoCreator->createPage([
-        'name' => ['en' => 'Integrations'],
-        'title' => ['en' => 'Integrations'],
-    ], $site, createMedia: false);
 
     throw_unless($contactPage instanceof Page);
 
     expect($contactPage->layout?->key)->toBe('contact-standalone')
-        ->and($integrationsPage->layout?->key)->toBe('footer-standard')
         ->and(Layout::query()->where('key', 'contact-standalone')->exists())->toBeTrue()
-        ->and(Layout::query()->where('key', 'footer-standard')->exists())->toBeTrue()
-        // The page ends with the form that people came for, not with a banner about reusable layouts.
+        // The page ends with the form that people came for, not with a banner.
         ->and($contactPage->layout?->widgets)->toBe(['breadcrumbs', 'demo-page-content', 'contact-form'])
         ->and(Widget::query()->where('key', 'page-bottom-banner')->where('component', 'capell.widget.default')->exists())->toBeTrue()
         ->and(Widget::query()->where('key', 'page-bottom-banner')->value('meta'))->toMatchArray([
@@ -442,31 +465,6 @@ it('preserves authored contact forms when creating demo contact pages', function
     expect($form->fresh()?->getAttributes())->toBe($originalAttributes)
         ->and(Form::query()->where('site_id', $site->getKey())->where('handle', 'contact')->count())->toBe(1);
 })->with(['Email', 'Your work email']);
-
-it('adds the reusable bottom banner to the demo article layout', function (): void {
-    Blueprint::factory()->create([
-        'key' => WidgetTypeEnum::Default->value,
-        'type' => LayoutTypeEnum::Widget->value,
-    ]);
-
-    $demoCreator = new DemoCreator;
-    $language = Language::factory()->default()->create();
-    $site = Site::factory()->language($language)->default()->withTranslations($language)->create();
-    $demoCreator->setupSite($site);
-
-    $articlePage = $demoCreator->createPage([
-        'name' => ['en' => 'Home, Buildings and Architecture'],
-        'title' => ['en' => 'Home, Buildings and Architecture'],
-    ], $site, createMedia: false);
-
-    throw_unless($articlePage instanceof Page);
-
-    expect($articlePage->layout?->key)->toBe('capell-demo-platform-architecture')
-        ->and(demoCreatorBottomBannerWidgets($articlePage))->toBe([
-            ['widget_key' => 'page-bottom-banner'],
-        ])
-        ->and($articlePage->layout?->widgets)->toContain('page-bottom-banner');
-});
 
 it('skips contact form integration when form builder is not installed', function (): void {
     CapellCore::forcePackageInstalled('capell-app/form-builder', false);
@@ -613,7 +611,7 @@ it('seeds each random demo image once and never the image a fixture reserves', f
         ->and($fileNames)->not->toContain(CreateFoundationShowcaseMediaAction::Image . '.jpg');
 });
 
-it('gives every seeded demo image alt text and a credit in each language', function (): void {
+it('gives every seeded demo image alt text and the credit of its maker in each language', function (): void {
     useNamedDemoImages(['owls']);
     Queue::fake();
     Storage::fake('public');
@@ -632,48 +630,44 @@ it('gives every seeded demo image alt text and a credit in each language', funct
     $media = $page->refresh()->getFirstMedia(MediaCollectionEnum::Image->value);
     assert($media instanceof Media);
 
+    $records = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/demo-assets.json'), true, flags: JSON_THROW_ON_ERROR);
+    $maker = data_get(collect((array) data_get($records, 'assets'))->firstWhere('file', 'demo/img/owls.jpg'), 'provenance.maker');
+    expect($maker)->toBeString()->not->toBeEmpty();
+
     foreach ([$english, $french] as $language) {
         expect($media->getAltText($language))->toBe(DemoMediaMetadata::altFor('owls.jpg'))
-            ->and($media->getCredit($language))->toBe(DemoMediaMetadata::Credit);
+            ->and($media->getCredit($language))->toBe($maker);
     }
 });
 
-it('treats bundled files with identical content as one photograph', function (): void {
-    $identical = collect(File::glob(dirname(__DIR__, 3) . '/demo/img/*.jpg'))
-        ->groupBy(fn (string $path): string => (string) md5_file($path))
-        ->filter(fn (Collection $paths): bool => $paths->count() > 1)
-        ->map(fn (Collection $paths): array => $paths->map(fn (string $path): string => pathinfo($path, PATHINFO_FILENAME))->sort()->values()->all())
-        ->values();
+it('bundles each photograph once, with alt text of its own', function (): void {
+    $photographs = File::glob(dirname(__DIR__, 3) . '/demo/img/*.jpg');
+    $altTexts = array_map(fn (string $path): string => DemoMediaMetadata::altFor(basename($path)), $photographs);
 
-    $declared = collect(DemoMediaMetadata::Twins)
-        ->map(fn (string $original, string $copy): array => collect([$original, $copy])->sort()->values()->all())
-        ->values();
-
-    expect($identical->sortBy(0)->values()->all())->toBe($declared->sortBy(0)->values()->all());
-
-    foreach (DemoMediaMetadata::Twins as $copy => $original) {
-        expect(DemoMediaMetadata::altFor($copy . '.jpg'))->toBe(DemoMediaMetadata::altFor($original . '.jpg'));
-    }
+    expect($photographs)->not->toBeEmpty()
+        ->and(array_unique(array_map(md5_file(...), $photographs)))->toHaveCount(count($photographs))
+        ->and(array_unique($altTexts))->toHaveCount(count($photographs))
+        ->and(array_filter($altTexts, fn (string $alt): bool => str_starts_with($alt, 'Demo photograph: ')))->toBe([]);
 });
 
-it('does not pick the identical twin of a photograph already in the library', function (): void {
-    useNamedDemoImages(['falcon']);
-    Queue::fake();
+it("still knows a picture as the demo's own once the package no longer brings it", function (string $fileName, bool $expected): void {
     Storage::fake('public');
     config()->set('media-library.disk_name', 'public');
-    config()->set('media-library.conversions_disk', 'public');
 
     $language = Language::factory()->default()->create();
     $site = Site::factory()->language($language)->default()->withTranslations($language)->create();
-    $demoCreator = new DemoCreator;
-    $page = $demoCreator->createPage(['name' => ['en' => 'Eagle'], 'title' => ['en' => 'Eagle']], $site, $site->languages, null, null, null, false);
+    $page = (new DemoCreator)->createPage(['name' => ['en' => 'Prices'], 'title' => ['en' => 'Prices']], $site, $site->languages, null, null, null, false);
     assert($page instanceof Page);
-    $demoCreator->createMedia($page, 'falcon');
 
-    foreach (range(1, 20) as $attempt) {
-        expect(DemoMediaMetadata::pickUnused(['bald-eagle', 'owls']))->toBe('owls');
-    }
-});
+    $media = $page->addMedia(UploadedFile::fake()->image($fileName))->toMediaCollection(MediaCollectionEnum::Image->value);
+    assert($media instanceof Media);
+
+    expect(DemoMediaMetadata::isTheDemos($media))->toBe($expected);
+})->with([
+    'a picture of an earlier demo' => ['poodle.jpg', true],
+    'a picture the demo still brings' => ['owls.jpg', true],
+    'a picture somebody added' => ['our-desks.jpg', false],
+]);
 
 it('skips media creation for unsaved models', function (): void {
     useTinyDemoResources();

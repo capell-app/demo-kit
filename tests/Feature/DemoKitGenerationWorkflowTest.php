@@ -27,6 +27,9 @@ use Capell\DemoKit\Tests\Fixtures\GlobalDemoKitActor;
 use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Artisan;
@@ -48,6 +51,14 @@ function demoKitGenerationActor(): User
     Gate::before(fn (): bool => true);
 
     return User::factory()->create();
+}
+
+/** Demo sites belong to the whole installation, so with sites there it takes somebody who looks after every one. */
+function demoKitActorForEverySite(): GlobalDemoKitActor
+{
+    Relation::morphMap(['demo_kit_actor' => GlobalDemoKitActor::class], merge: true);
+
+    return GlobalDemoKitActor::query()->whereKey(demoKitGenerationActor()->getKey())->firstOrFail();
 }
 
 function generateRealDemoKitSite(string $name, Illuminate\Foundation\Auth\User $actor): DemoKitGenerationRun
@@ -145,7 +156,7 @@ it('invalidates a review when its deterministic options change', function (): vo
 });
 
 it('shows ordinary collisions as blocking and Demo Kit sites as reusable', function (): void {
-    $actor = demoKitGenerationActor();
+    $actor = demoKitActorForEverySite();
     $ordinary = Site::factory()->create(['name' => 'Ordinary Site']);
     $demo = Site::factory()->create(['name' => 'Demo Site']);
     MarkDemoSiteProvenanceAction::run($demo);
@@ -166,9 +177,9 @@ it('requires permission, an unchanged review, and explicit confirmation before q
     $review = BuildDemoGenerationReviewAction::run(['sites' => ['Queue Site'], 'pages' => 3], $actor);
 
     expect(fn (): DemoKitGenerationRun => QueueDemoKitGenerationAction::run($review, $actor))
-        ->toThrow(ValidationException::class, 'Explicit confirmation')
+        ->toThrow(ValidationException::class, (string) __('capell-demo-kit::actions.queue_confirmation_required'))
         ->and(fn (): DemoKitGenerationRun => QueueDemoKitGenerationAction::run($review, $actor, 'invalid', true))
-        ->toThrow(ValidationException::class, 'plan changed');
+        ->toThrow(ValidationException::class, (string) __('capell-demo-kit::actions.review_changed'));
 
     $run = QueueDemoKitGenerationAction::run($review, $actor, $review->fingerprint, true);
 
@@ -191,7 +202,7 @@ it('deduplicates the same reviewed request but rejects a different active reques
 
     expect($duplicate->is($first))->toBeTrue()
         ->and(fn (): DemoKitGenerationRun => QueueDemoKitGenerationAction::run($secondReview, $actor, $secondReview->fingerprint, true))
-        ->toThrow(ValidationException::class, 'already in progress');
+        ->toThrow(ValidationException::class, (string) __('capell-demo-kit::actions.generation_in_progress'));
     Queue::assertPushed(RunDemoKitGenerationJob::class, 1);
 });
 
@@ -218,7 +229,7 @@ it('runs the demo command and persists the completed state with created-content 
 });
 
 it('shows on the admin page what a run left as it was', function (): void {
-    $actor = demoKitGenerationActor();
+    $actor = demoKitActorForEverySite();
     test()->actingAs($actor);
     $page = Page::factory()->create(['name' => 'Our own page']);
     CapellCore::getPackage(DemoKitServiceProvider::$packageName)->demoCommand = 'test:demo-that-keeps';
@@ -292,10 +303,10 @@ it('represents failed and stalled runs without leaking secrets', function (): vo
 });
 
 it('lists and resets only provenance-owned sites, never ordinary content', function (): void {
-    $actor = demoKitGenerationActor();
+    $actor = demoKitActorForEverySite();
     $demo = Site::factory()->create(['name' => 'Generated Site']);
     $ordinary = Site::factory()->create(['name' => 'Ordinary Site']);
-    MarkDemoSiteProvenanceAction::run($demo);
+    MarkDemoSiteProvenanceAction::run($demo, madeByTheDemo: true);
 
     expect(ListDemoKitProvenanceSitesAction::run($actor)->pluck('name')->all())
         ->toContain('Generated Site')
@@ -305,6 +316,38 @@ it('lists and resets only provenance-owned sites, never ordinary content', funct
 
     expect(Site::withTrashed()->whereKey($demo->getKey())->first()?->trashed())->toBeTrue()
         ->and(Site::query()->whereKey($ordinary->getKey())->exists())->toBeTrue();
+});
+
+it("leaves a site that was somebody's own when the admin resets the demo, and says so", function (): void {
+    $actor = demoKitActorForEverySite();
+    test()->actingAs($actor);
+    $made = MarkDemoSiteProvenanceAction::run(Site::factory()->create(['name' => 'Generated Site']), madeByTheDemo: true);
+    $theirs = MarkDemoSiteProvenanceAction::run(Site::factory()->create(['name' => 'Their Site']), madeByTheDemo: false);
+    $panel = Panel::make()->id('admin')->path('admin')->default();
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+    Filament::bootCurrentPanel();
+    Filament::setServingStatus();
+
+    Livewire::test(DemoKitPage::class)
+        ->callAction('resetDemoSites', ['site_names' => ['Generated Site', 'Their Site']])
+        ->assertHasNoActionErrors();
+
+    // `assertNotified` empties the list, and two messages are shown here.
+    resolve(NotificationMailbox::class)->flush();
+    $shown = new Notifications;
+    $shown->mount();
+    $shown->pullNotifications();
+
+    $titles = $shown->notifications->map(static fn (mixed $notification): string => $notification instanceof Notification ? (string) $notification->getTitle() : '');
+
+    expect($titles->values()->all())->toBe([
+        trans_choice('capell-demo-kit::actions.reset_done', 1, ['count' => 1]),
+        (string) __('capell-demo-kit::actions.reset_left_adopted', ['name' => 'Their Site']),
+    ]);
+
+    expect(Site::query()->whereKey($made->getKey())->exists())->toBeFalse()
+        ->and(Site::query()->whereKey($theirs->getKey())->exists())->toBeTrue();
 });
 
 it('denies reset and review outside local or testing environments', function (): void {
@@ -375,6 +418,25 @@ it('resolves the generated homepage and stops offering it when the page becomes 
         ->assertDontSee(__('capell-demo-kit::page.view_public_page'));
     expect(ResolveDemoKitResultAction::run($run->refresh()->created_content[0])['public_url'])->toBeNull();
 });
+
+it('does not offer a reset while a demo is being made', function (string $status, bool $disabled): void {
+    test()->actingAs(demoKitActorForEverySite());
+    MarkDemoSiteProvenanceAction::run(Site::factory()->create(['name' => 'Harbour Digital']));
+    DemoKitGenerationRun::query()->create(['status' => $status, 'parameters' => []]);
+    $panel = Panel::make()->id('admin')->path('admin')->default();
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+    Filament::bootCurrentPanel();
+    Filament::setServingStatus();
+
+    $page = Livewire::test(DemoKitPage::class);
+
+    $disabled ? $page->assertActionDisabled('resetDemoSites') : $page->assertActionEnabled('resetDemoSites');
+})->with([
+    'waiting' => [DemoKitGenerationRun::STATUS_QUEUED, true],
+    'running' => [DemoKitGenerationRun::STATUS_RUNNING, true],
+    'failed' => [DemoKitGenerationRun::STATUS_FAILED, false],
+]);
 
 it('does not trust legacy links or resolve another site or an unowned site', function (): void {
     $actor = demoKitGenerationActor();

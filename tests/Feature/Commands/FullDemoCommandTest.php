@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Facades\CapellAdmin;
-use Capell\Admin\Filament\Components\Forms\LanguageSelect;
-use Capell\Admin\Filament\Components\Forms\SiteSelect;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Breadcrumbs\ExtensionBreadcrumbDecorator;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
@@ -26,6 +24,8 @@ use Capell\DemoKit\Support\Extensions\ExampleSiteDataActionSchema;
 use Capell\DemoKit\Tests\Fixtures\Commands\TrackingDemoCommand;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\Kernel;
@@ -420,8 +420,8 @@ it('builds the insert example site data schema', function (): void {
         ->toHaveCount(4)
         ->and($schema[0])->toBeInstanceOf(Radio::class)
         ->and($schema[1])->toBeInstanceOf(TextInput::class)
-        ->and($schema[2])->toBeInstanceOf(LanguageSelect::class)
-        ->and($schema[3])->toBeInstanceOf(SiteSelect::class);
+        ->and($schema[2])->toBeInstanceOf(Select::class)
+        ->and($schema[3])->toBeInstanceOf(TagsInput::class);
 });
 
 it('inserts example site data through the registered demo command', function (): void {

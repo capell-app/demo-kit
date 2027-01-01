@@ -28,12 +28,7 @@ final class BuildDemoPageContentViewDataAction
         $resolvedPageRecord = $pageRecord ?? Frontend::page();
         $pageRecord = $resolvedPageRecord instanceof Pageable ? $resolvedPageRecord : null;
 
-        $pageName = match (Str::lower((string) ($pageRecord->name ?? ''))) {
-            'faq' => 'FAQ',
-            'home, buildings and architecture' => 'Home, Buildings and Architecture',
-            'platform architecture' => 'Platform Architecture',
-            default => (string) ($pageRecord->name ?? ''),
-        };
+        $pageName = (string) ($pageRecord->name ?? '');
         $pageMeta = $pageRecord instanceof Model && is_array($pageRecord->getAttribute('meta'))
             ? $pageRecord->getAttribute('meta')
             : [];

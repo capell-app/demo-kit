@@ -12,15 +12,15 @@ Anyone who wants to try editing can sign in as the Demo Editor.
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/demo-kit).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.100`, `capell-app/core ^1.0.100`, `capell-app/frontend ^1.0`, `capell-app/layout-builder ^1.0.67`, `capell-app/theme-foundation ^1.0`, `fakerphp/faker ^1.24.1`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.100`, `capell-app/core ^1.0.100`, `capell-app/frontend ^1.0`, `capell-app/layout-builder ^1.0.68`, `capell-app/theme-foundation ^1.0`, `fakerphp/faker ^1.24.1`.
 - **Install:** `composer require capell-app/demo-kit:@beta`.
 
 ## Quick Start
 
 1. Install the package: `composer require capell-app/demo-kit:@beta`.
 2. For developers and operators preparing a local or demo site: A local or testing environment, and permission to manage extensions. The page is not available in production.
-3. Open `/admin/demo-kit`. Choose **Plan demo generation**, enter the site URL and any sites and languages, then review the plan. Choose **Queue reviewed generation** and confirm.
-4. Check the result: The page reports that generation is queued, then that example site data was generated, with **Edit site** and **View public page** links for each site. Next: Run `php artisan capell:demo-kit-doctor` to check the generated data, and replace the sample content before launch.
+3. Open `/admin/demo-kit`. Choose **Plan demo generation**, enter the site URL, the names of the demo sites and their languages, then read the summary. Choose **Make this demo** and confirm.
+4. Check the result: The page says that the demo is being made, then that it is ready, with **Edit site** and **View public page** links for each site. Next: Run `php artisan capell:demo-kit-doctor` to check the generated data, and replace the sample content before launch.
 
 ## For Developers
 
@@ -33,7 +33,7 @@ Typed generation plans and package demo command orchestration make local setup, 
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.100`, `capell-app/core ^1.0.100`, `capell-app/frontend ^1.0`, `capell-app/layout-builder ^1.0.67`, `capell-app/theme-foundation ^1.0`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.100`, `capell-app/core ^1.0.100`, `capell-app/frontend ^1.0`, `capell-app/layout-builder ^1.0.68`, `capell-app/theme-foundation ^1.0`.
 - Run migrations before opening package resources or public routes.
 - Keep public Blade and cached HTML free of authoring markers, model IDs, permissions, signed editor URLs, and lazy database queries.
 - Custom write integrations must preserve invalidation for `demo-kit` cache tags.
@@ -75,6 +75,7 @@ Typed generation plans and package demo command orchestration make local setup, 
 - Insights consent priming capture (frontend).
 - Generated demo page content widget (frontend).
 - Generated homepage section widget (frontend).
+- Close-up of the demo site plan (admin).
 
 ## Install Impact
 

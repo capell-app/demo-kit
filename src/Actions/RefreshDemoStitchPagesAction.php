@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Actions;
 
-use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\DemoKit\Support\Creator\DemoCreator;
+use Capell\DemoKit\Support\DemoPageCare;
 use Capell\DemoKit\Support\WorkspaceDemoPages;
 use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Capell\LayoutBuilder\Support\Creator\KeptRecords;
@@ -29,37 +29,6 @@ final class RefreshDemoStitchPagesAction
 {
     use AsFake;
     use AsObject;
-
-    /** @var list<string> */
-    private const array RootPageNames = [
-        'Contact',
-        'Pricing',
-        WorkspaceDemoPages::GOOD_TO_KNOW,
-        'About Us',
-        'Homepage 2',
-        'Services',
-        'Team',
-        'FAQ',
-        'Testimonials',
-        'Projects',
-        'Project Detail',
-        'Blog',
-        'Home, Buildings and Architecture',
-        'Platform Architecture',
-        'Integrations',
-        'Locations',
-        'Partners',
-        'Roadmap',
-        'Governance',
-        'Training',
-    ];
-
-    /** @var array<string, string> */
-    private const array ChildPageParents = [
-        'Implementation' => 'Pricing',
-        'Compliance' => 'Locations',
-        'Sustainability' => 'Locations',
-    ];
 
     /**
      * @return Collection<int, Page>
@@ -81,22 +50,23 @@ final class RefreshDemoStitchPagesAction
 
             $this->releaseDuplicateAddresses($site);
 
-            foreach (self::RootPageNames as $pageName) {
-                $page = $this->findOrCreatePage($creator, $site, $languages, $pageName);
-                $refreshedPage = $creator->refreshDemoPage($page, $languages, refreshUrls: false);
-                $refreshedPages->push($refreshedPage);
-                $rootPages[$pageName] = $refreshedPage;
+            foreach ([...array_keys(WorkspaceDemoPages::PAGES), 'Blog'] as $pageName) {
+                $rootPages[$pageName] = $this->refreshPage($creator, $site, $languages, $pageName);
             }
 
-            foreach (self::ChildPageParents as $pageName => $parentName) {
-                $parent = $rootPages[$parentName] ?? $this->findOrCreatePage($creator, $site, $languages, $parentName);
-                $page = $this->findOrCreatePage($creator, $site, $languages, $pageName, $parent);
-                $refreshedPage = $creator->refreshDemoPage($page, $languages, refreshUrls: false);
-                $refreshedPages->push($refreshedPage);
-                $childPages->push($refreshedPage);
+            foreach (WorkspaceDemoPages::PAGES as $parentName => $pageNames) {
+                // What somebody put in the bin takes the pages below it along, and so does a page that was left out.
+                if (! $rootPages[$parentName]->exists || $rootPages[$parentName]->trashed()) {
+                    continue;
+                }
+
+                foreach ($pageNames as $pageName) {
+                    $childPages->push($this->refreshPage($creator, $site, $languages, $pageName, $rootPages[$parentName]));
+                }
             }
 
-            $refreshedSitePages = collect($rootPages)->values()->merge($childPages);
+            $refreshedSitePages = collect($rootPages)->values()->merge($childPages)->filter(static fn (Page $page): bool => $page->exists);
+            $refreshedPages->push(...$refreshedSitePages);
 
             $this->releaseDuplicateAddresses($site);
             $refreshedSitePages->each($this->setupAddress(...));
@@ -161,7 +131,7 @@ final class RefreshDemoStitchPagesAction
     /**
      * @param  EloquentCollection<int, Language>  $languages
      */
-    private function findOrCreatePage(DemoCreator $creator, Site $site, EloquentCollection $languages, string $pageName, ?Page $parent = null): Page
+    private function refreshPage(DemoCreator $creator, Site $site, EloquentCollection $languages, string $pageName, ?Page $parent = null): Page
     {
         $expectedParentId = $parent?->getKey();
 
@@ -189,29 +159,35 @@ final class RefreshDemoStitchPagesAction
 
         throw_unless($page instanceof Page, RuntimeException::class, 'Demo page creator must return a page model.');
 
-        // Only a page the demo made and nobody changed goes where the demo has it now.
-        if ($page->parent_id !== $expectedParentId && InstalledRecord::mayWrite($page)) {
-            $admin = $page->getAttribute('admin');
-            InstalledRecord::record($page->forceFill([
-                'parent_id' => $expectedParentId,
-                'admin' => [...(is_array($admin) ? $admin : []), WriteDemoPageAction::PARENT => WriteDemoPageAction::parentMark($expectedParentId)],
-            ]));
+        // Its address belongs to something else on the site, which stays as it is.
+        if (! WriteDemoPageAction::isPage($page, $pageName)) {
+            return $page;
         }
 
-        return $page;
+        // Only a page the demo made and nobody touched goes where the demo has it now.
+        if ($page->parent_id !== $expectedParentId && $creator->mayWriteDemoPage($page, ['parent_id' => $expectedParentId])) {
+            $admin = $page->getAttribute('admin');
+
+            try {
+                InstalledRecord::record($page->forceFill([
+                    'parent_id' => $expectedParentId,
+                    'admin' => [...(is_array($admin) ? $admin : []), WriteDemoPageAction::PARENT => WriteDemoPageAction::parentMark($expectedParentId)],
+                ]));
+            } catch (PageUrlCollisionException $pageUrlCollisionException) {
+                KeptRecords::noteTakenAddress($pageName, $pageUrlCollisionException->url);
+
+                return $page->refresh();
+            }
+        }
+
+        return $creator->refreshDemoPage($page, $languages, refreshUrls: false);
     }
 
     /** Gives the page its address, unless it is somebody's own page or another page of theirs has that address. */
     private function setupAddress(Page $page): void
     {
-        if (! $this->isTheDemos($page)) {
-            return;
-        }
-
-        try {
-            SetupPageUrlsAction::run($page);
-        } catch (PageUrlCollisionException) {
-            KeptRecords::note($page);
+        if ($this->isTheDemos($page)) {
+            DemoPageCare::giveAddress($page);
         }
     }
 

@@ -18,9 +18,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-feature-list'], [
             'name' => 'Modern Feature List',
@@ -78,9 +76,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-team-members'], [
             'name' => 'Modern Team Members',
@@ -161,9 +157,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-pricing-table'], [
             'name' => 'Modern Pricing Table',
@@ -216,7 +210,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
                 'featured' => false,
                 'cta_label' => 'Contact Sales',
                 'cta_url' => '#',
-                'features' => ['Unlimited everything', 'Dedicated support', 'Custom integrations', 'SLA guarantee'],
+                'features' => ['Unlimited everything', 'Dedicated support', 'Custom integrations', 'Support hours to agree'],
             ],
         ];
 
@@ -253,9 +247,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-testimonials'], [
             'name' => 'Modern Testimonials',
@@ -314,9 +306,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-faq'], [
             'name' => 'Modern FAQ Section',
@@ -372,9 +362,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-stats'], [
             'name' => 'Modern Stats Section',
@@ -430,9 +418,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-alternating-content'], [
             'name' => 'Modern Alternating Content',
@@ -487,9 +473,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-process-steps'], [
             'name' => 'Modern Process Steps',
@@ -545,9 +529,7 @@ abstract class ModernDemoWidgetCreator extends StandardDemoWidgetCreator
         $widgetType = $this->typeModel::query()->where('type', LayoutTypeEnum::Widget)
             ->firstWhere('key', WidgetTypeEnum::Assets);
 
-        if ($widgetType === null) {
-            $widgetType = resolve(TypeCreator::class)->assetsWidgetType();
-        }
+        $widgetType ??= resolve(TypeCreator::class)->assetsWidgetType();
 
         $widget = $this->widgetModel::query()->firstOrCreate(['key' => 'modern-image-gallery'], [
             'name' => 'Modern Image Gallery',

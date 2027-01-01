@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Actions;
 
-use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Language;
@@ -12,7 +11,7 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\DemoKit\Support\DemoMediaMetadata;
-use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
+use Capell\DemoKit\Support\DemoPageCare;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -35,19 +34,11 @@ final class CreateKitchenSinkContextPagesAction
      */
     public function handle(Site $site, Layout $layout, EloquentCollection $languages, Page $parentPage, int $limit): array
     {
-        $pages = array_values(collect(array_slice($this->pageDefinitions(), 0, max(1, $limit)))
-            ->map(fn (array $data): Page => $this->createPage($site, $layout, $languages, $parentPage, $data))
+        return array_values(collect(array_slice($this->pageDefinitions(), 0, max(1, $limit)))
+            ->map(fn (array $data, int $index): ?Page => $this->createPage($site, $layout, $languages, $parentPage, $data, $this->imageNameForIndex($index + 1)))
+            ->filter()
             ->all());
 
-        foreach ($pages as $index => $page) {
-            if (InstalledRecord::mayWrite($page)) {
-                $this->ensureDemoMedia($page, $this->imageNameForIndex($index + 1));
-            }
-
-            SetupPageUrlsAction::run($page);
-        }
-
-        return $pages;
     }
 
     /** @return list<array{name: string, slug: string, summary: string, order: int}> */
@@ -85,7 +76,7 @@ final class CreateKitchenSinkContextPagesAction
      * @param  EloquentCollection<int, Language>  $languages
      * @param  array{name: string, slug: string, summary: string, order: int}  $data
      */
-    private function createPage(Site $site, Layout $layout, EloquentCollection $languages, Page $parentPage, array $data): Page
+    private function createPage(Site $site, Layout $layout, EloquentCollection $languages, Page $parentPage, array $data, string $picture): ?Page
     {
         $page = WriteDemoPageAction::run([
             'name' => $data['name'],
@@ -95,10 +86,15 @@ final class CreateKitchenSinkContextPagesAction
             'visible_from' => now()->subDay()->format('Y-m-d'),
             'meta' => ['demo_fixture' => 'kitchen-sink-context'],
             'translations' => $this->translations($languages, $data),
-        ], $site, $languages);
-
-        if (InstalledRecord::mayWrite($page)) {
+        ], $site, $languages, finish: function (Page $page) use ($data, $picture): void {
             $page->forceFill(['order' => $data['order']])->save();
+            $this->ensureDemoMedia($page, $picture);
+            DemoPageCare::rememberPicture($page);
+            DemoPageCare::giveAddress($page);
+        });
+
+        if (! WriteDemoPageAction::isPage($page, $data['name'])) {
+            return null;
         }
 
         return $page->refresh();

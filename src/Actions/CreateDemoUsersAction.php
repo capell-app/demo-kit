@@ -27,6 +27,12 @@ final class CreateDemoUsersAction
     use AsFake;
     use AsObject;
 
+    /** Whether this application may have the demo users: their password is public. */
+    public static function isAllowedHere(): bool
+    {
+        return app()->environment(['local', 'testing']);
+    }
+
     public function handle(Site $site): void
     {
         $this->assertSafeEnvironment();
@@ -56,7 +62,7 @@ final class CreateDemoUsersAction
      */
     private function assertSafeEnvironment(): void
     {
-        if (app()->environment(['local', 'testing'])) {
+        if (self::isAllowedHere()) {
             return;
         }
 
@@ -72,10 +78,14 @@ final class CreateDemoUsersAction
 
         /** @var User $user */
         $user = $userModel::query()->where('email', $email)->first() ?? new $userModel;
-        $user->email = $email;
-        $user->name = $name;
-        $user->password = Hash::make($password);
-        $user->save();
+
+        // Whoever chose another password for a demo person keeps it.
+        if (! $user->exists) {
+            $user->email = $email;
+            $user->name = $name;
+            $user->password = Hash::make($password);
+            $user->save();
+        }
 
         if (InstallMode::isEmbedded()) {
             $this->giveCapellRole($user, $roleName, $site);

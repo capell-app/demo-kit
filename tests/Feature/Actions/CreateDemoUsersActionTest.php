@@ -15,6 +15,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\DemoKit\Actions\CreateDemoUsersAction;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -36,6 +37,17 @@ it('refuses to mint known-credential demo users in production', function (): voi
     } finally {
         app()->detectEnvironment(static fn (): string => is_string($originalEnvironment) ? $originalEnvironment : 'testing');
     }
+});
+
+it('keeps the password somebody chose for a demo person', function (): void {
+    $site = Site::factory()->create();
+    CreateDemoUsersAction::run($site);
+    $admin = User::query()->where('email', 'demo@example.com')->sole();
+    $admin->forceFill(['password' => Hash::make('a password of our own')])->save();
+
+    CreateDemoUsersAction::run($site);
+
+    expect(Hash::check('a password of our own', $admin->refresh()->password))->toBeTrue();
 });
 
 it('assigns panel access to the demo editor', function (): void {

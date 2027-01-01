@@ -9,7 +9,9 @@ use Capell\DemoKit\Actions\PrepareDemoKitScreenshotFixtureAction;
 use Capell\DemoKit\Actions\RestoreDemoKitScreenshotFixtureAction;
 use Capell\DemoKit\Console\Commands\DemoKitScreenshotFixtureCommand;
 use Capell\DemoKit\Models\DemoKitGenerationRun;
+use Capell\DemoKit\Tests\Fixtures\GlobalDemoKitActor;
 use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 
@@ -28,11 +30,13 @@ function withDemoKitScreenshotEnvironment(Closure $callback): void
     }
 }
 
-function screenshotFixtureActor(): User
+function screenshotFixtureActor(): GlobalDemoKitActor
 {
     Gate::before(fn (): bool => true);
+    // Demo sites belong to the whole installation, so with a site there it takes somebody who looks after every one.
+    Relation::morphMap(['demo_kit_actor' => GlobalDemoKitActor::class], merge: true);
 
-    return User::factory()->create();
+    return GlobalDemoKitActor::query()->whereKey(User::factory()->create()->getKey())->firstOrFail();
 }
 
 beforeEach(function (): void {
@@ -103,7 +107,7 @@ it('registers the guarded prepare and restore command', function (): void {
     expect($confirmationEntries)->toHaveCount(2);
     foreach ($confirmationEntries as $entry) {
         expect($entry['waitFor'] ?? null)
-            ->toBe('[role="alertdialog"]:has-text("Confirm demo generation")');
+            ->toBe('[role="alertdialog"]:has-text("Make this demo?")');
     }
 
     $resetConfirmationEntries = array_values(array_filter(
@@ -116,7 +120,7 @@ it('registers the guarded prepare and restore command', function (): void {
     expect($resetConfirmationEntries)->toHaveCount(2);
     foreach ($resetConfirmationEntries as $entry) {
         expect($entry['waitFor'] ?? null)
-            ->toBe('[role="alertdialog"]:has-text("Confirm provenance-only reset")');
+            ->toBe('[role="alertdialog"]:has-text("Remove demo sites?")');
     }
 
     $sidebarMobileEntries = array_values(array_filter(

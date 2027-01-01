@@ -38,6 +38,9 @@ final class CreateFoundationShowcaseMediaAction
     /** Focal point, as a percentage of width and height, on the densest part of the flock. */
     public const array FocalPoint = ['x' => 62, 'y' => 38];
 
+    /** The maker of the photograph, as recorded in demo-assets.json. */
+    private const string Credit = 'Pseudopanax';
+
     public function __construct(
         private readonly FoundationShowcasePageWriter $writer,
         private readonly DemoResourceResolver $resources,
@@ -53,21 +56,24 @@ final class CreateFoundationShowcaseMediaAction
             fn (Language $language): array => $language->code === 'fr' ? [
                 'title' => 'Les bécasseaux au reposoir de pleine mer',
                 'summary' => 'À marée haute, des milliers de bécasseaux maubèches se serrent sur la dernière langue de sable, en attendant que l’eau redescende.',
-                'heading' => 'Une photo, prise de loin',
-                'body' => 'Cette image a été prise depuis l’observatoire, avec un long téléobjectif. Rester à distance garde le groupe tranquille : un seul envol coûte aux oiseaux une énergie dont ils ont besoin pour la migration.',
+                'heading' => 'Observer de loin',
+                'body' => 'Rester à distance garde le groupe tranquille : chaque envol, comme sur cette photo, coûte aux oiseaux une énergie dont ils ont besoin pour la migration.',
             ] : [
                 'title' => 'Knots at the high-tide roost',
                 'summary' => 'At high water, thousands of knots pack onto the last spit of sand and wait for the tide to fall again.',
-                'heading' => 'One photograph, taken from a distance',
-                'body' => 'This picture was taken from the hide with a long lens. Keeping back lets the flock settle: every time it takes flight, the birds burn energy they need for migration.',
+                'heading' => 'Watch from a distance',
+                'body' => 'Keeping back lets the flock settle: every time it takes flight, as in this photograph, the birds burn energy they need for migration.',
             ],
         );
 
-        if (! $page instanceof Page) {
+        if (! $page instanceof Page || $page->trashed()) {
             return null;
         }
 
-        $this->attachImage($page, $site);
+        // On a page from an earlier run, somebody may have taken the picture off.
+        if ($page->wasRecentlyCreated) {
+            $this->attachImage($page, $site);
+        }
 
         return $page;
     }
@@ -122,7 +128,7 @@ final class CreateFoundationShowcaseMediaAction
     private function imageMeta(Language $language): array
     {
         return $language->code === 'fr'
-            ? ['alt' => 'Une bande serrée de bécasseaux maubèches posée sur un banc de sable à marée haute.', 'credit' => 'Groupe d’observation de l’estuaire']
-            : ['alt' => 'A tight flock of knots resting on a sandbank at high tide.', 'credit' => 'Estuary field group'];
+            ? ['alt' => 'Une bande de bécasseaux maubèches en vol dans un ciel bleu aux nuages pâles.', 'credit' => self::Credit]
+            : ['alt' => 'A flock of knots in flight against a blue sky with pale clouds.', 'credit' => self::Credit];
     }
 }

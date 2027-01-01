@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\CreateSiteAction;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\LayoutEnum;
+use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -25,12 +27,16 @@ use Capell\LayoutBuilder\Support\Creator\InstalledRecord;
 use Capell\LayoutBuilder\Support\Creator\KeptRecords;
 use Capell\LayoutBuilder\Support\Creator\TypeCreator;
 use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     LayoutBuilderInstallPackageAction::run();
     resolve(BlueprintCreator::class)->createPageTypes();
     resolve(TypeCreator::class)->createWidgetTypes();
+
     config()->set('capell-demo-kit.kitchen_sink.target_widget_count', 12);
     config()->set('capell-demo-kit.kitchen_sink.eager_widget_limit', 11);
     config()->set('capell-demo-kit.kitchen_sink.context_page_count', 2);
@@ -71,10 +77,7 @@ function demoRunLayout(string $key): Layout
 
 function demoRunWords(Page|Site|Widget $record): Translation
 {
-    $words = $record->translations()->oldest('id')->firstOrFail();
-    assert($words instanceof Translation);
-
-    return $words;
+    return $record->translations()->oldest('id')->firstOrFail();
 }
 
 it('leaves the changed sections and the rearranged layout of the home page alone', function (): void {
@@ -86,6 +89,7 @@ it('leaves the changed sections and the rearranged layout of the home page alone
     demoRunWords($hero)->update(['title' => 'Our hero']);
     $home = demoRunLayout(LayoutEnum::Home->value);
     $home->update(['containers' => array_reverse($home->containers ?? [], true)]);
+
     $arranged = demoRunLayout(LayoutEnum::Home->value)->containers;
 
     demoRunHomepage($site);
@@ -112,6 +116,7 @@ it('leaves the changed layouts and shared sections of the demo pages alone', fun
     demoRunPage($site, 'Contact');
     demoRunLayout('capell-demo-pricing')->update(['name' => 'Our pricing', 'containers' => ['main' => ['widgets' => []]]]);
     demoRunLayout('contact-standalone')->update(['containers' => ['main' => ['widgets' => []]]]);
+
     $banner = demoRunWidget('page-bottom-banner');
     $banner->forceFill(['meta->title' => 'Our banner'])->save();
     $hero = demoRunWidget('demo-page-hero');
@@ -257,7 +262,7 @@ it('keeps the new name of every layout, section and page that the demo made', fu
         demoRunPage($site);
         demoRunPage($site, 'Pricing');
         demoRunPage($site, 'Contact');
-        demoRunPage($site, 'FAQ');
+        demoRunPage($site, 'Projects');
         InstallKitchenSinkDemoPageAction::run($site);
     };
     $run();
@@ -269,10 +274,10 @@ it('keeps the new name of every layout, section and page that the demo made', fu
     $run();
 
     expect($made->map(static fn (Layout|Page|Widget $record): string => (string) $record->refresh()->name)->reject(static fn (string $name): bool => str_starts_with($name, 'Ours '))->values()->all())->toBe([])
-        ->and(Page::query()->whereIn('name', ['Services', 'Pricing', 'Contact', 'FAQ'])->exists())->toBeFalse();
+        ->and(Page::query()->whereIn('name', ['Services', 'Pricing', 'Contact', 'Projects'])->exists())->toBeFalse();
 });
 
-it('leaves a page of somebody\'s own with the name of a demo page alone', function (): void {
+it("leaves a page of somebody's own with the name of a demo page alone", function (): void {
     $site = demoRunSite();
     $ours = Page::factory()->site($site)->withTranslations($site->languages, ['title' => 'Call us'])->create(['name' => 'Contact']);
 
@@ -297,7 +302,7 @@ it('keeps the sections of two sites with the same demo page apart', function ():
 
     expect($section($page))->not->toBe($section($other));
 
-    $lines = KeptRecords::during(static fn () => demoRunPage($first))->lines();
+    $lines = KeptRecords::during(static fn (): Page => demoRunPage($first))->lines();
 
     expect($lines)->toBe([])
         ->and(data_get(WidgetAsset::query()->whereMorphedTo('pageable', $page)->sole(), 'asset.site_id'))->toBe($first->id);
@@ -347,7 +352,281 @@ it('does not make a demo page again that somebody moved or put in the bin', func
         ->and($lines[0])->toContain('Services');
 })->with(['moved', 'in the bin']);
 
-it('leaves the place and the address of somebody\'s own page alone when the demo pages are refreshed', function (): void {
+it('puts the team page of an earlier demo under About Us, and leaves it where it is once somebody changed it', function (bool $isChanged): void {
+    // Catches: a second Team page beside the first after the demo command runs on a site that has one.
+    $site = demoRunSite();
+    $team = demoRunPage($site, 'Team');
+    $about = demoRunPage($site, 'About Us');
+    if ($isChanged) {
+        demoRunWords($team)->update(['title' => 'Our people']);
+    }
+
+    (new DemoCreator)->createPage(['name' => ['en' => 'Team']], $site, $site->languages, $about, createMedia: false);
+
+    expect(Page::query()->where('name', 'Team')->sole())
+        ->id->toBe($team->id)
+        ->parent_id->toBe($isChanged ? null : $about->id);
+})->with(['changed' => true, 'as the demo made it' => false]);
+
+it('leaves the team page of an earlier demo where somebody works with it', function (string $what): void {
+    // Catches: the address of somebody's own page changing because the page above it moves, a page with their own team
+    // on it moving, and a command that stops for good at an address that somebody uses.
+    $site = demoRunSite();
+    $team = demoRunPage($site, 'Team');
+    $about = demoRunPage($site, 'About Us');
+    $ours = in_array($what, ['their words in its section', 'its section taken off'], true)
+        ? $about
+        : Page::factory()->site($site)->parent($what === 'their page below it' ? $team : $about)->withTranslations($site->languages)->create(['name' => 'Our history']);
+
+    if ($what === 'their page has the new address') {
+        demoRunWords($ours)->update(['meta' => ['slug' => 'team']]);
+    }
+
+    if ($what === 'their words in its section') {
+        $section = WidgetAsset::query()->whereMorphedTo('pageable', $team)->sole();
+        $section->update(['meta' => [...(array) $section->meta, 'title' => 'Our own people']]);
+    }
+
+    $address = static fn (): mixed => PageUrl::query()->whereMorphedTo('pageable', $ours)->whereNull('type')->sole()->url;
+    if ($what === 'its section taken off') {
+        WidgetAsset::query()->whereMorphedTo('pageable', $team)->sole()->delete();
+    }
+
+    $before = $address();
+
+    $lines = KeptRecords::during(static function () use ($site, $about): void {
+        (new DemoCreator)->createPage(['name' => ['en' => 'Team']], $site, $site->languages, $about, createMedia: false);
+        RefreshDemoStitchPagesAction::run($site->name, force: true);
+    })->lines();
+
+    expect(Page::query()->where('name', 'Team')->sole())
+        ->id->toBe($team->id)
+        ->parent_id->toBeNull()
+        ->and($address())->toBe($before)
+        ->and(implode(' ', $lines))->toContain('Team');
+})->with(['their page below it', 'their page has the new address', 'their words in its section', 'its section taken off']);
+
+it('does not make a second team page beside one that somebody has at the top of the site', function (): void {
+    // Catches: two Team pages on a site whose demo is older than the marks, or that has a Team page of its own.
+    $site = demoRunSite();
+    $ours = Page::factory()->site($site)->withTranslations($site->languages)->create(['name' => 'Team']);
+    $about = demoRunPage($site, 'About Us');
+
+    (new DemoCreator)->createPage(['name' => ['en' => 'Team']], $site, $site->languages, $about, createMedia: false);
+
+    expect(Page::query()->where('name', 'Team')->sole())
+        ->id->toBe($ours->id)
+        ->parent_id->toBeNull();
+});
+
+it("takes somebody's page that has the address of a new demo page for that page, and changes nothing in it", function (): void {
+    // Catches: a demo command that stops at "Page URL already exists" on every run.
+    $site = demoRunSite();
+    $services = demoRunPage($site);
+    $ours = Page::factory()->site($site)->parent($services)->withTranslations($site->languages)->create(['name' => 'Rooms to hire']);
+    demoRunWords($ours)->update(['title' => 'Our rooms', 'meta' => ['slug' => 'meeting-rooms']]);
+
+    $page = null;
+    $lines = KeptRecords::during(static function () use ($site, $services, &$page): void {
+        $page = (new DemoCreator)->createPage(['name' => ['en' => 'Meeting Rooms']], $site, $site->languages, $services, createMedia: false);
+    })->lines();
+    assert($page instanceof Page);
+
+    expect($page->id)->toBe($ours->id)
+        ->and(implode(' ', $lines))->toContain('Meeting Rooms')->toContain('/services/meeting-rooms')
+        ->and($ours->refresh()->name)->toBe('Rooms to hire')
+        ->and(demoRunWords($ours)->title)->toBe('Our rooms')
+        ->and(WidgetAsset::query()->whereMorphedTo('pageable', $ours)->exists())->toBeFalse();
+});
+
+it('goes on with the other pages when an address belongs to something that is no page, and says which page it left out', function (): void {
+    // Catches: a run that stops half way at an address in use, so that every page after it is missing.
+    $site = demoRunSite();
+    PageUrl::withoutEvents(static fn (): PageUrl => PageUrl::query()->create([
+        'site_id' => $site->id,
+        'language_id' => $site->language_id,
+        'pageable_type' => 'record_of_another_extension',
+        'pageable_id' => 1,
+        'url' => '/services',
+        'status' => true,
+    ]));
+
+    expect(Artisan::call('capell:demo-kit-refresh-stitch-pages', ['--site' => $site->name, '--force' => true]))->toBe(0);
+
+    expect(Artisan::output())->toContain('Services (/services)')
+        ->and(Page::query()->whereIn('name', ['Services', 'Desks'])->exists())->toBeFalse()
+        ->and(Page::query()->whereIn('name', ['Contact', 'Pricing', 'Team', 'Projects'])->count())->toBe(4);
+});
+
+it('runs again to the end when the address of a page of the demo has gone to something else, and names that page', function (): void {
+    // Catches: every later run stopping at the first page whose address somebody has given away.
+    $site = demoRunSite();
+    demoRunPage($site);
+    InstallKitchenSinkDemoPageAction::run($site);
+
+    $taken = PageUrl::query()->whereIn('url', ['/services', '/kitchen-sink-showcase'])->where('site_id', $site->id)->get();
+    expect($taken)->toHaveCount(2);
+    PageUrl::withoutEvents(static fn () => $taken->each->update(['pageable_type' => 'record_of_another_extension', 'pageable_id' => 1]));
+
+    $lines = KeptRecords::during(static function () use ($site): void {
+        demoRunPage($site);
+        RefreshDemoStitchPagesAction::run($site->name, force: true);
+        InstallKitchenSinkDemoPageAction::run($site);
+    })->lines();
+
+    expect(implode(' ', $lines))->toContain('(/services)')
+        ->and(implode(' ', $lines))->toContain('(/kitchen-sink-showcase)')
+        ->and(Page::query()->where('name', 'Services')->count())->toBe(1)
+        ->and(Page::query()->where('name', 'Contact')->exists())->toBeTrue()
+        ->and(PageUrl::query()->whereKey($taken->modelKeys())->pluck('pageable_type')->unique()->all())->toBe(['record_of_another_extension']);
+});
+
+it('leaves a page of the demo as it is once somebody put something of theirs on it or below it', function (string $what): void {
+    // Catches: a second run that writes new words over a page somebody builds on, or puts back a picture they took off.
+    Storage::fake('public');
+    config()->set('media-library.disk_name', 'public');
+    config()->set('media-library.conversions_disk', 'public');
+
+    $site = demoRunSite();
+    $write = static fn (): Pageable => (new DemoCreator)->createPage(['name' => ['en' => 'Desks']], $site, $site->languages);
+    $page = $write();
+    assert($page instanceof Page);
+    // As an older demo wrote it, so that a new run has something to renew.
+    demoRunWords($page)->update(['title' => 'Older title']);
+    $layout = InstalledRecord::layout('older-demo-desks', ['name' => 'Desks', 'containers' => ['main' => ['widgets' => []]], 'status' => true]);
+    InstalledRecord::record($page->forceFill(['layout_id' => $layout->id]));
+
+    match ($what) {
+        'a page below it' => Page::factory()->site($site)->parent($page)->withTranslations($site->languages)->create(['name' => 'Our window desks']),
+        'a page below it in the bin' => Page::factory()->site($site)->parent($page)->withTranslations($site->languages)->create(['name' => 'Our window desks'])->delete(),
+        'a layout they arranged' => $layout->update(['containers' => ['main' => ['widgets' => []], 'aside' => ['widgets' => []]]]),
+        'no picture' => $page->getMedia(MediaCollectionEnum::Image->value)->sole()->delete(),
+        'their picture' => $page->addMedia(UploadedFile::fake()->image('our-desks.jpg'))->toMediaCollection(MediaCollectionEnum::Image->value),
+        default => null,
+    };
+    $pictures = static fn (): array => Page::query()->findOrFail($page->id)->getMedia(MediaCollectionEnum::Image->value)->pluck('file_name')->all();
+    $before = $pictures();
+
+    $lines = KeptRecords::during(static function () use ($write, $page, $site): void {
+        $write();
+        (new DemoCreator)->refreshDemoPage($page->fresh() ?? $page, $site->languages, refreshUrls: false);
+    })->lines();
+
+    expect(demoRunWords($page)->title)->toBe($what === 'nothing' ? 'Desks' : 'Older title')
+        ->and($pictures())->toBe($before)
+        ->and(str_contains(implode(' ', $lines), 'Desks'))->toBe($what !== 'nothing');
+})->with(['a page below it', 'a page below it in the bin', 'a layout they arranged', 'no picture', 'their picture', 'nothing']);
+
+it('leaves the kitchen sink page of an older demo where somebody put it', function (bool $inTheBin): void {
+    // Catches: every run moving the page back to the top, with a new address for it and for somebody's page below it.
+    $site = demoRunSite();
+    $ours = Page::factory()->site($site)->withTranslations($site->languages)->create(['name' => 'Examples']);
+    $page = InstallKitchenSinkDemoPageAction::run($site);
+    // As a demo from before the records left it.
+    $page->forceFill(['admin' => null, 'parent_id' => $ours->id])->save();
+    $below = Page::factory()->site($site)->parent($page)->withTranslations($site->languages)->create(['name' => 'Our notes']);
+    $address = static fn (Page $of): mixed => PageUrl::query()->whereMorphedTo('pageable', $of)->whereNull('type')->sole()->url;
+    $before = [$address($page), $address($below)];
+
+    if ($inTheBin) {
+        $page->delete();
+        $before = null;
+    }
+
+    $lines = KeptRecords::during(static fn (): Page => InstallKitchenSinkDemoPageAction::run($site))->lines();
+
+    expect(Page::query()->withTrashed()->where('name', $page->name)->sole())
+        ->id->toBe($page->id)
+        ->parent_id->toBe($ours->id)
+        ->trashed()->toBe($inTheBin)
+        ->and($before === null ? null : [$address($page), $address($below)])->toBe($before)
+        ->and(implode(' ', $lines))->toContain($page->name);
+})->with(['on the site' => false, 'in the bin' => true]);
+
+it('goes on when somebody has a page at the address of a showcase page, and says which page it left out', function (): void {
+    // Catches: a demo command that stops at "/plan-your-visit" on every run, with no menu and no page after it.
+    $site = demoRunSite();
+    Layout::query()->firstWhere('key', LayoutEnum::Default) ?? Layout::factory()->create(['key' => LayoutEnum::Default]);
+    $ours = Page::factory()->site($site)->withTranslations($site->languages)->create(['name' => 'Come and see us']);
+    demoRunWords($ours)->update(['title' => 'Come and see us', 'meta' => ['slug' => 'plan-your-visit']]);
+
+    $lines = KeptRecords::during(static fn () => demoRunHomepage($site->refresh()))->lines();
+
+    expect(implode(' ', $lines))->toContain('Plan your visit (/plan-your-visit)')
+        ->and(demoRunWords($ours)->title)->toBe('Come and see us')
+        ->and($ours->children()->exists())->toBeFalse()
+        ->and(Page::query()->where('name', 'Plan your visit')->exists())->toBeFalse()
+        ->and(Page::query()->where('name', 'Knots at the high-tide roost')->count())->toBe(1);
+});
+
+it('writes nothing on a page of theirs with the name of a showcase page, and does not put back a picture they took off', function (): void {
+    // Catches: somebody's own words lost under the sample's, because their page has the same name.
+    Storage::fake('public');
+    config()->set('media-library.disk_name', 'public');
+    config()->set('media-library.conversions_disk', 'public');
+
+    $site = demoRunSite();
+    $layout = Layout::query()->firstWhere('key', LayoutEnum::Default) ?? Layout::factory()->create(['key' => LayoutEnum::Default]);
+    $ours = (new PageCreator)->createPage(['name' => 'Plan your visit', 'layout_id' => $layout->id, 'translations' => ['en' => ['title' => 'How to find us', 'content' => '<p>Ring the bell.</p>', 'slug' => 'find-us']]], $site, $site->languages);
+    assert($ours instanceof Page);
+
+    $lines = KeptRecords::during(static fn () => demoRunHomepage($site->refresh()))->lines();
+
+    expect(demoRunWords($ours)->only(['title', 'content']))->toBe(['title' => 'How to find us', 'content' => '<p>Ring the bell.</p>'])
+        ->and($ours->children()->exists())->toBeFalse()
+        ->and(implode(' ', $lines))->toContain('Plan your visit');
+
+    $pictures = static fn (): Collection => Page::query()->where('name', 'Knots at the high-tide roost')->sole()->getMedia(MediaCollectionEnum::Image->value);
+    $pictures()->sole()->delete();
+    demoRunHomepage($site->refresh());
+
+    expect($pictures())->toBeEmpty();
+});
+
+it('runs the whole demo command when somebody has a page at the address of the error page', function (): void {
+    // Catches: a command that stops at "/not-found" before it has made one page of the demo.
+    $site = demoRunSite();
+    $ours = Page::factory()->site($site)->withTranslations($site->languages)->create(['name' => 'Lost property']);
+    demoRunWords($ours)->update(['title' => 'Lost property', 'meta' => ['slug' => 'not-found']]);
+    $user = User::factory()->create();
+
+    $exit = Artisan::call('capell:admin-demo', ['--url' => 'https://example.test', '--user' => $user->email, '--languages' => 'en', '--sites' => $site->name, '--adopt-existing-site' => true]);
+
+    expect($exit)->toBe(0)
+        ->and(Artisan::output())->toContain('(/not-found)')
+        ->and(demoRunWords($ours)->title)->toBe('Lost property')
+        ->and(Page::query()->where('name', 'Contact')->exists())->toBeTrue();
+});
+
+it('keeps a site whole that the demo took over when the command runs with a reset, and says so', function (): void {
+    // Catches: --reset putting somebody's own site and all its pages in the bin.
+    $site = demoRunSite();
+    $ours = Page::factory()->site($site)->withTranslations($site->languages)->create(['name' => 'Our history']);
+    $user = User::factory()->create();
+    $run = static fn (array $options): int => Artisan::call('capell:admin-demo', ['--url' => 'https://example.test', '--user' => $user->email, '--languages' => 'en', '--sites' => $site->name, ...$options]);
+    $run(['--adopt-existing-site' => true]);
+
+    expect($run(['--reset' => true]))->toBe(0)
+        ->and(Artisan::output())->toContain((string) __('capell-demo-kit::actions.reset_left_adopted', ['name' => $site->name]))
+        ->and(Site::query()->pluck('id')->all())->toBe([$site->id])
+        ->and($ours->refresh()->trashed())->toBeFalse();
+});
+
+it('does not make a showcase page again that somebody put in the bin', function (): void {
+    $site = demoRunSite();
+    Layout::query()->firstWhere('key', LayoutEnum::Default) ?? Layout::factory()->create(['key' => LayoutEnum::Default]);
+    demoRunHomepage($site);
+    $names = ['The estuary at first light', 'Plan your visit', 'Knots at the high-tide roost'];
+    $made = Page::query()->whereIn('name', $names)->get();
+    expect($made)->toHaveCount(3);
+    $made->each(static fn (Page $page): ?bool => $page->delete());
+
+    demoRunHomepage($site->refresh());
+
+    expect(Page::query()->whereIn('name', [...$names, 'Getting here', 'Tide times'])->exists())->toBeFalse();
+});
+
+it("leaves the place and the address of somebody's own page alone when the demo pages are refreshed", function (): void {
     $site = demoRunSite();
     $parent = Page::factory()->site($site)->withTranslations($site->languages)->create(['name' => 'Company']);
     $team = Page::factory()->site($site)->parent($parent)->withTranslations($site->languages)->create(['name' => 'Team']);

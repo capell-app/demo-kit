@@ -32,8 +32,8 @@ final class SyncKitchenSinkPageAssetsAction
     {
         $placed = $this->placed($page);
 
-        // They are placed anew on every run, unless somebody changed, added or removed one since.
-        if (($placed !== [] || DemoFingerprint::isMarked($page, self::MARK)) && ! DemoFingerprint::matches($page, $placed, self::MARK)) {
+        // They are placed anew on every run, unless the page is somebody's own or they changed, added or removed one since.
+        if (! DemoFingerprint::isMarked($page) || (($placed !== [] || DemoFingerprint::isMarked($page, self::MARK)) && ! DemoFingerprint::matches($page, $placed, self::MARK))) {
             KeptRecords::note($page);
 
             return;

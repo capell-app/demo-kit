@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\DemoKit\Actions;
 
-use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Enums\LayoutEnum;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Creator\PageCreator;
+use Capell\DemoKit\Support\Showcase\FoundationShowcasePageWriter;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -30,12 +29,11 @@ final class CreateFoundationShowcaseArticleAction
 
     public const string Slug = 'the-estuary-at-first-light';
 
+    public function __construct(private readonly FoundationShowcasePageWriter $writer) {}
+
     public function handle(Site $site): ?Page
     {
-        $existing = Page::query()
-            ->where('site_id', $site->getKey())
-            ->where('meta->demo_fixture', self::Fixture)
-            ->first();
+        $existing = $this->writer->find($site, self::Fixture);
 
         if ($existing instanceof Page) {
             return $existing;
@@ -54,19 +52,13 @@ final class CreateFoundationShowcaseArticleAction
             $translations[(string) $language->code] = $this->translation($language);
         }
 
-        /** @var Page $page */
-        $page = resolve(PageCreator::class)->createPage([
-            'name' => 'The estuary at first light',
+        return $this->writer->make($site, 'The estuary at first light', [
             'layout_id' => $layout->getKey(),
             'type_key' => PageTypeEnum::Default,
             'visible_from' => now()->subDay()->format('Y-m-d'),
             'meta' => ['demo_fixture' => self::Fixture],
             'translations' => $translations,
-        ], $site, $languages);
-
-        SetupPageUrlsAction::run($page);
-
-        return $page->refresh();
+        ]);
     }
 
     /** @return array<string, mixed> */
